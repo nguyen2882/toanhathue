@@ -15,8 +15,11 @@
 <body class="dark-theme">
 
     <div class="app-layout">
+        <!-- Overlay backdrop for mobile drawer -->
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
         <!-- Sidebar Navigation -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="app-sidebar">
             <div class="sidebar-header">
                 <div class="brand-logo">
                     <i class="fa-solid fa-building-user"></i>
@@ -25,6 +28,7 @@
                     <h2>LuxApart</h2>
                     <span>Tòa Nhà 10 Tầng (20 Căn)</span>
                 </div>
+                <button class="mobile-close-btn" id="btn-close-mobile-menu">&times;</button>
             </div>
 
             <nav class="sidebar-menu">
@@ -76,9 +80,13 @@
         <main class="main-content">
             <!-- Top Header Bar -->
             <header class="top-bar">
+                <button class="mobile-toggle-btn" id="btn-toggle-mobile-menu" title="Mở danh mục điều hướng">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+
                 <div class="header-search">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="global-search" placeholder="Tìm số phòng (ví dụ: 101, 802), tên khách, SĐT...">
+                    <input type="text" id="global-search" placeholder="Tìm số phòng, tên khách, SĐT...">
                 </div>
                 
                 <div class="header-actions">
@@ -859,6 +867,30 @@
             </div>
         </div>
     </div>
+
+    <!-- Mobile Bottom Navigation Bar (Dành cho điện thoại di động) -->
+    <nav class="mobile-bottom-nav">
+        <a href="#dashboard" class="mobile-nav-item active" data-target="view-dashboard">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Tổng Quan</span>
+        </a>
+        <a href="#tower-map" class="mobile-nav-item" data-target="view-tower-map">
+            <i class="fa-solid fa-building"></i>
+            <span>10 Tầng</span>
+        </a>
+        <a href="#utilities" class="mobile-nav-item" data-target="view-utilities">
+            <i class="fa-solid fa-bolt"></i>
+            <span>Điện Nước</span>
+        </a>
+        <a href="#invoices" class="mobile-nav-item" data-target="view-invoices">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+            <span>Hóa Đơn</span>
+        </a>
+        <a href="#settings" class="mobile-nav-item" data-target="view-settings">
+            <i class="fa-solid fa-gears"></i>
+            <span>Cấu Hình</span>
+        </a>
+    </nav>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container"></div>

@@ -953,17 +953,65 @@ Xin chân thành cảm ơn Quý khách!`;
 
     // EVENT LISTENERS BINDING
     function bindEvents() {
+        // Mobile Hamburger Drawer Controls
+        const toggleMobileBtn = document.getElementById('btn-toggle-mobile-menu');
+        const closeMobileBtn = document.getElementById('btn-close-mobile-menu');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const sidebar = document.getElementById('app-sidebar');
+
+        const closeMobileDrawer = () => {
+            if (sidebar) sidebar.classList.remove('mobile-open');
+            if (sidebarOverlay) sidebarOverlay.classList.remove('active');
+        };
+
+        if (toggleMobileBtn) {
+            toggleMobileBtn.addEventListener('click', () => {
+                if (sidebar) sidebar.classList.add('mobile-open');
+                if (sidebarOverlay) sidebarOverlay.classList.add('active');
+            });
+        }
+
+        if (closeMobileBtn) closeMobileBtn.addEventListener('click', closeMobileDrawer);
+        if (sidebarOverlay) sidebarOverlay.addEventListener('click', closeMobileDrawer);
+
         // Sidebar Navigation SPA view toggling
         document.querySelectorAll('.menu-item').forEach(item => {
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.mobile-nav-item').forEach(i => i.classList.remove('active'));
                 document.querySelectorAll('.content-view').forEach(v => v.classList.remove('active'));
 
                 item.classList.add('active');
                 const targetId = item.dataset.target;
+                const matchingMobileItem = document.querySelector(`.mobile-nav-item[data-target="${targetId}"]`);
+                if (matchingMobileItem) matchingMobileItem.classList.add('active');
+
                 const targetView = document.getElementById(targetId);
                 if (targetView) targetView.classList.add('active');
+
+                closeMobileDrawer();
+            });
+        });
+
+        // Mobile Bottom Nav items navigation
+        document.querySelectorAll('.mobile-nav-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = item.dataset.target;
+                
+                document.querySelectorAll('.mobile-nav-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.content-view').forEach(v => v.classList.remove('active'));
+
+                item.classList.add('active');
+                const matchingMenuItem = document.querySelector(`.menu-item[data-target="${targetId}"]`);
+                if (matchingMenuItem) matchingMenuItem.classList.add('active');
+
+                const targetView = document.getElementById(targetId);
+                if (targetView) targetView.classList.add('active');
+
+                closeMobileDrawer();
             });
         });
 
