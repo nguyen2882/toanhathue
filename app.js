@@ -187,8 +187,12 @@
             carPrice: 1200000,
             bankName: 'MB',
             bankAcc: '999988889999',
-            bankOwner: 'CHỦ TÒA NHÀ LUXAPART'
+            bankOwner: 'CHỦ TÒA NHÀ LUXAPART',
+            syncEnabled: true,
+            syncKey: 'toanhathue-2026',
+            cloudObjectId: 'ff8081819ff5b110019ffaaeb0e0105f'
         };
+        state.updatedAt = Date.now();
         state.rooms = generateDemoRooms();
         state.invoices = generateDemoInvoices(state.rooms, state.settings);
         state.incidents = generateDemoIncidents();
@@ -198,7 +202,88 @@
     }
 
     function saveState() {
+        state.updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (state.settings && state.settings.syncEnabled) {
+            pushToCloud();
+        }
+    }
+
+    // CLOUD REALTIME SYNC ENGINE
+    let isCloudSyncing = false;
+
+    function updateCloudStatusUI(status, text) {
+        const topPill = document.getElementById('top-cloud-status');
+        const textEl = document.getElementById('cloud-status-text');
+        if (!topPill || !textEl) return;
+
+        if (status === 'online') {
+            topPill.className = 'cloud-status-wrap';
+            textEl.textContent = text || `Cloud: Đã Đồng Bộ (${state.settings.syncKey || 'toanhathue-2026'})`;
+        } else {
+            topPill.className = 'cloud-status-wrap cloud-status-offline';
+            textEl.textContent = text || 'Cloud: Tắt Đồng Bộ';
+        }
+    }
+
+    async function pushToCloud() {
+        if (!state.settings.syncEnabled || isCloudSyncing) return;
+        isCloudSyncing = true;
+
+        try {
+            const objectId = state.settings.cloudObjectId || 'ff8081819ff5b110019ffaaeb0e0105f';
+            const res = await fetch(`https://api.restful-api.dev/objects/${objectId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: `luxapart_${state.settings.syncKey || 'toanhathue-2026'}`,
+                    data: state
+                })
+            });
+
+            if (res.ok) {
+                updateCloudStatusUI('online', `Cloud: Đã Đồng Bộ (${new Date().toLocaleTimeString('vi-VN')})`);
+            } else {
+                updateCloudStatusUI('offline', 'Cloud: Ngoại Tuyến');
+            }
+        } catch (err) {
+            updateCloudStatusUI('offline', 'Cloud: Ngoại Tuyến');
+        } finally {
+            isCloudSyncing = false;
+        }
+    }
+
+    async function pullFromCloud(isManual = false) {
+        if (!state.settings || !state.settings.syncEnabled || isCloudSyncing) return;
+
+        try {
+            const objectId = state.settings.cloudObjectId || 'ff8081819ff5b110019ffaaeb0e0105f';
+            const res = await fetch(`https://api.restful-api.dev/objects/${objectId}`);
+            if (!res.ok) return;
+
+            const cloudRes = await res.json();
+            if (cloudRes && cloudRes.data && cloudRes.data.rooms) {
+                const remoteState = cloudRes.data;
+                const remoteTime = remoteState.updatedAt || 0;
+                const localTime = state.updatedAt || 0;
+
+                if (remoteTime > localTime + 1000) {
+                    state = remoteState;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    renderAll();
+                    updateCloudStatusUI('online', `Cloud: Vừa Đồng Bộ (${new Date().toLocaleTimeString('vi-VN')})`);
+                    if (isManual) {
+                        showToast('Đã tải dữ liệu mới nhất từ Cloud thành công!', 'success');
+                    } else {
+                        showToast('🔄 Dữ liệu vừa được tự động cập nhật từ thiết bị khác!', 'info');
+                    }
+                } else if (isManual) {
+                    showToast('Dữ liệu trên máy bạn hiện tại đã mới nhất!', 'info');
+                }
+            }
+        } catch (err) {
+            if (isManual) showToast('Không thể kết nối đến Cloud. Kiểm tra mạng.', 'error');
+        }
     }
 
     // Toast Notification helper
@@ -603,6 +688,12 @@
         document.getElementById('set-bank-name').value = state.settings.bankName;
         document.getElementById('set-bank-acc').value = state.settings.bankAcc;
         document.getElementById('set-bank-owner').value = state.settings.bankOwner;
+
+        const syncKeyEl = document.getElementById('set-sync-key');
+        if (syncKeyEl) syncKeyEl.value = state.settings.syncKey || 'toanhathue-2026';
+
+        const syncEnableEl = document.getElementById('set-sync-enabled');
+        if (syncEnableEl) syncEnableEl.checked = state.settings.syncEnabled !== false;
     }
 
     // Populate Month Dropdown Selectors
@@ -1303,6 +1394,44 @@ Xin chân thành cảm ơn Quý khách!`;
                 showToast('Tất cả 20 phòng hiện đã có người thuê!', 'info');
             }
         });
+        // Cloud Sync Form Submit
+        const cloudForm = document.getElementById('cloud-sync-form');
+        if (cloudForm) {
+            cloudForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const key = document.getElementById('set-sync-key').value.trim() || 'toanhathue-2026';
+                const enabled = document.getElementById('set-sync-enabled').checked;
+
+                state.settings.syncKey = key;
+                state.settings.syncEnabled = enabled;
+
+                saveState();
+                if (enabled) {
+                    pushToCloud();
+                    showToast(`Đã lưu Mã Sync Key: [${key}] & bật đồng bộ Cloud tự động!`, 'success');
+                } else {
+                    updateCloudStatusUI('offline', 'Cloud: Tắt Đồng Bộ');
+                    showToast('Đã tắt đồng bộ Cloud.', 'info');
+                }
+            });
+        }
+
+        // Force Pull Cloud button
+        const forcePullBtn = document.getElementById('btn-force-pull-cloud');
+        if (forcePullBtn) {
+            forcePullBtn.addEventListener('click', () => {
+                pullFromCloud(true);
+            });
+        }
+
+        // Top Cloud Status Pill click
+        const topCloudPill = document.getElementById('top-cloud-status');
+        if (topCloudPill) {
+            topCloudPill.addEventListener('click', () => {
+                pullFromCloud(true);
+            });
+        }
+
         document.getElementById('btn-print-financial-report').addEventListener('click', () => {
             window.print();
         });
@@ -1314,5 +1443,17 @@ Xin chân thành cảm ơn Quý khách!`;
         populateMonthSelectors();
         renderAll();
         bindEvents();
+
+        // Initial Cloud Sync Pull
+        if (state.settings && state.settings.syncEnabled) {
+            pullFromCloud(false);
+        }
+
+        // Poll Cloud every 4 seconds for instant cross-device updates
+        setInterval(() => {
+            if (state.settings && state.settings.syncEnabled) {
+                pullFromCloud(false);
+            }
+        }, 4000);
     });
 })();

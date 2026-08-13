@@ -82,6 +82,11 @@
                 </div>
                 
                 <div class="header-actions">
+                    <div class="cloud-status-wrap" id="top-cloud-status" title="Bấm để xem trạng thái đồng bộ online giữa nhiều máy">
+                        <i class="fa-solid fa-cloud"></i>
+                        <span id="cloud-status-text">Cloud Realtime: Bật</span>
+                    </div>
+
                     <div class="month-picker-wrap">
                         <i class="fa-solid fa-calendar-days"></i>
                         <select id="current-month-select" class="month-select-dropdown">
@@ -428,6 +433,38 @@
                 </div>
 
                 <div class="settings-grid">
+                    <!-- Cloud Realtime Sync Card -->
+                    <div class="dashboard-card" style="grid-column: 1 / -1;">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-cloud-arrow-up text-indigo"></i> Cấu Hình Đồng Bộ Online Realtime (Nhiều Thiết Bị / Điện Thoại)</h3>
+                        </div>
+                        <div class="card-body">
+                            <form id="cloud-sync-form">
+                                <div class="form-row" style="align-items: center;">
+                                    <div class="form-group" style="flex: 2;">
+                                        <label for="set-sync-key">Mã Đồng Bộ Tòa Nhà (Sync Key)</label>
+                                        <input type="text" id="set-sync-key" class="form-input" value="toanhathue-2026" placeholder="Ví dụ: toanhathue-mykey">
+                                        <small class="text-muted" style="margin-top: 4px;">Tất cả điện thoại hoặc máy tính nhập cùng <strong>Mã Sync Key</strong> này sẽ tự động nhảy dữ liệu và số tiền theo nhau trong thời gian thực.</small>
+                                    </div>
+                                    <div class="form-group" style="flex: 1;">
+                                        <label>Trạng Thái Tự Động Đồng Bộ</label>
+                                        <label class="checkbox-label" style="margin-top: 10px; font-weight: 700;">
+                                            <input type="checkbox" id="set-sync-enabled" checked> Bật Đồng Bộ Cloud Tự Động
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="form-actions-flex" style="display: flex; gap: 12px; margin-top: 12px;">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fa-solid fa-cloud-arrow-up"></i> Lưu Mã Sync & Tải Dữ Liệu Lên Cloud
+                                    </button>
+                                    <button type="button" class="btn btn-outline" id="btn-force-pull-cloud">
+                                        <i class="fa-solid fa-rotate"></i> Kiểm Tra & Tải Dữ Liệu Mới Nhất Về Máy
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
                     <!-- Service Pricing Config -->
                     <div class="dashboard-card">
                         <div class="card-header">

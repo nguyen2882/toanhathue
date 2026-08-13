@@ -275,6 +275,31 @@ h1, h2, h3, h4, h5, h6 {
     gap: 12px;
 }
 
+.cloud-status-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: #10b981;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.cloud-status-wrap:hover {
+    background-color: rgba(16, 185, 129, 0.25);
+}
+
+.cloud-status-offline {
+    background-color: rgba(245, 158, 11, 0.15) !important;
+    border-color: rgba(245, 158, 11, 0.3) !important;
+    color: #f59e0b !important;
+}
+
 .month-picker-wrap {
     display: flex;
     align-items: center;
