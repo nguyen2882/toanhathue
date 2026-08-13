@@ -364,40 +364,73 @@
         }
     }
 
-    // 3. Render Batch Utilities Entry Table (Sorted Floor 1 to 10)
+    // 3. Render Batch Utilities Entry Table (Grouped by Floor 1 to 10 - Compact 4 Columns)
     function renderUtilitiesTable() {
         const tbody = document.getElementById('utilities-tbody');
         if (!tbody) return;
         tbody.innerHTML = '';
 
-        // Sort rooms Floor 1 to 10 for convenient reading order
-        const sortedRooms = [...state.rooms].sort((a, b) => {
-            if (a.floor !== b.floor) return a.floor - b.floor;
-            return a.number.localeCompare(b.number);
-        });
+        for (let floor = 1; floor <= 10; floor++) {
+            const floorRooms = state.rooms.filter(r => r.floor === floor).sort((a, b) => a.number.localeCompare(b.number));
+            if (floorRooms.length === 0) continue;
 
-        sortedRooms.forEach(room => {
-            const tr = document.createElement('tr');
-            const elecUsage = Math.max(0, room.currElec - room.prevElec);
-            const waterUsage = Math.max(0, room.currWater - room.prevWater);
-            const estElec = elecUsage * state.settings.elecPrice;
-            const estWater = waterUsage * state.settings.waterPrice;
-            const estTotal = estElec + estWater;
-
-            tr.innerHTML = `
-                <td><strong>Phòng ${room.number}</strong></td>
-                <td>${room.tenant ? room.tenant.name : '<span class="text-muted">Phòng trống</span>'}</td>
-                <td><input type="number" class="meter-input util-prev-elec" data-room="${room.number}" value="${room.prevElec}"></td>
-                <td><input type="number" class="meter-input util-curr-elec" data-room="${room.number}" value="${room.currElec}"></td>
-                <td><strong class="text-indigo util-usage-elec">${elecUsage} kWh</strong></td>
-                <td><input type="number" class="meter-input util-prev-water" data-room="${room.number}" value="${room.prevWater}"></td>
-                <td><input type="number" class="meter-input util-curr-water" data-room="${room.number}" value="${room.currWater}"></td>
-                <td><strong class="text-indigo util-usage-water">${waterUsage} m³</strong></td>
-                <td><strong class="text-success util-est-total">${formatMoney(estTotal)}</strong></td>
+            // Add Floor Divider Header Row
+            const floorTr = document.createElement('tr');
+            floorTr.className = 'floor-divider-row';
+            floorTr.innerHTML = `
+                <td colspan="4">
+                    <div class="floor-divider-content">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>TẦNG ${floor}</span>
+                        <small class="text-muted">(Phòng ${floorRooms.map(r => r.number).join(', ')})</small>
+                    </div>
+                </td>
             `;
+            tbody.appendChild(floorTr);
 
-            tbody.appendChild(tr);
-        });
+            floorRooms.forEach(room => {
+                const tr = document.createElement('tr');
+                if (room.status === 'vacant') tr.className = 'row-vacant';
+
+                const elecUsage = Math.max(0, room.currElec - room.prevElec);
+                const waterUsage = Math.max(0, room.currWater - room.prevWater);
+                const estElec = elecUsage * state.settings.elecPrice;
+                const estWater = waterUsage * state.settings.waterPrice;
+                const estTotal = estElec + estWater;
+
+                const tenantText = room.tenant ? room.tenant.name : '<span class="badge-vacant">Phòng trống</span>';
+
+                tr.innerHTML = `
+                    <td class="room-cell">
+                        <div class="room-cell-info">
+                            <span class="room-cell-num">P.${room.number}</span>
+                            <span class="room-cell-tenant">${tenantText}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="meter-group">
+                            <input type="number" class="meter-input-sm util-prev-elec" data-room="${room.number}" value="${room.prevElec}" title="Số Điện Cũ">
+                            <i class="fa-solid fa-arrow-right-long meter-arrow"></i>
+                            <input type="number" class="meter-input-sm util-curr-elec" data-room="${room.number}" value="${room.currElec}" title="Số Điện Mới">
+                            <span class="usage-pill pill-elec util-usage-elec">+${elecUsage} kWh</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="meter-group">
+                            <input type="number" class="meter-input-sm util-prev-water" data-room="${room.number}" value="${room.prevWater}" title="Số Nước Cũ">
+                            <i class="fa-solid fa-arrow-right-long meter-arrow"></i>
+                            <input type="number" class="meter-input-sm util-curr-water" data-room="${room.number}" value="${room.currWater}" title="Số Nước Mới">
+                            <span class="usage-pill pill-water util-usage-water">+${waterUsage} m³</span>
+                        </div>
+                    </td>
+                    <td class="text-right">
+                        <strong class="text-success price-md util-est-total">${formatMoney(estTotal)}</strong>
+                    </td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
     }
 
     // 4. Render Invoices Grid & Filtering
@@ -966,7 +999,7 @@ Xin chân thành cảm ơn Quý khách!`;
 
         // Batch Utilities inputs realtime usage calculation
         document.getElementById('utilities-tbody').addEventListener('input', (e) => {
-            if (e.target.classList.contains('meter-input')) {
+            if (e.target.classList.contains('meter-input-sm') || e.target.classList.contains('meter-input')) {
                 const roomId = e.target.dataset.room;
                 const tr = e.target.closest('tr');
                 const room = state.rooms.find(r => r.number === roomId);
@@ -980,11 +1013,15 @@ Xin chân thành cảm ơn Quý khách!`;
                 const uElec = Math.max(0, cElec - pElec);
                 const uWater = Math.max(0, cWater - pWater);
 
-                tr.querySelector('.util-usage-elec').textContent = `${uElec} kWh`;
-                tr.querySelector('.util-usage-water').textContent = `${uWater} m³`;
+                const elecPill = tr.querySelector('.util-usage-elec');
+                if (elecPill) elecPill.textContent = `+${uElec} kWh`;
+
+                const waterPill = tr.querySelector('.util-usage-water');
+                if (waterPill) waterPill.textContent = `+${uWater} m³`;
 
                 const estTotal = (uElec * state.settings.elecPrice) + (uWater * state.settings.waterPrice);
-                tr.querySelector('.util-est-total').textContent = formatMoney(estTotal);
+                const totalEl = tr.querySelector('.util-est-total');
+                if (totalEl) totalEl.textContent = formatMoney(estTotal);
             }
         });
 
