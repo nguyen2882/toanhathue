@@ -296,6 +296,24 @@ h1, h2, h3, h4, h5, h6 {
     cursor: pointer;
 }
 
+/* Fix dropdown option menu background & text readability in Dark/Light themes */
+select option {
+    background-color: var(--bg-sidebar);
+    color: var(--text-main);
+    padding: 8px 12px;
+}
+
+body.dark-theme select option,
+body:not(.light-theme) select option {
+    background-color: #1f2937 !important;
+    color: #f9fafb !important;
+}
+
+body.light-theme select option {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+}
+
 /* Buttons */
 .btn {
     padding: 10px 18px;
