@@ -1015,22 +1015,44 @@ Xin chân thành cảm ơn Quý khách!`;
             });
         });
 
-        // Theme Switcher
-        document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+        // Theme Switcher (Desktop & Mobile)
+        const toggleTheme = () => {
             const isDark = document.body.classList.contains('dark-theme');
             if (isDark) {
                 document.body.classList.remove('dark-theme');
                 document.body.classList.add('light-theme');
                 document.getElementById('theme-text').textContent = 'Giao diện Sáng';
+                
+                const mobileThemeBtn = document.getElementById('btn-toggle-theme-mobile');
+                if (mobileThemeBtn) mobileThemeBtn.innerHTML = '<i class="fa-solid fa-sun text-amber"></i>';
+
                 state.theme = 'light';
             } else {
                 document.body.classList.remove('light-theme');
                 document.body.classList.add('dark-theme');
                 document.getElementById('theme-text').textContent = 'Giao diện Tối';
+
+                const mobileThemeBtn = document.getElementById('btn-toggle-theme-mobile');
+                if (mobileThemeBtn) mobileThemeBtn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+
                 state.theme = 'dark';
             }
             saveState();
-        });
+        };
+
+        const desktopThemeBtn = document.getElementById('btn-toggle-theme');
+        if (desktopThemeBtn) desktopThemeBtn.addEventListener('click', toggleTheme);
+
+        const mobileThemeBtn = document.getElementById('btn-toggle-theme-mobile');
+        if (mobileThemeBtn) mobileThemeBtn.addEventListener('click', toggleTheme);
+
+        // Apply initial theme state to mobile button
+        if (state.theme === 'light') {
+            document.body.classList.remove('dark-theme');
+            document.body.classList.add('light-theme');
+            document.getElementById('theme-text').textContent = 'Giao diện Sáng';
+            if (mobileThemeBtn) mobileThemeBtn.innerHTML = '<i class="fa-solid fa-sun text-amber"></i>';
+        }
 
         // Month Selection
         document.getElementById('current-month-select').addEventListener('change', (e) => {
