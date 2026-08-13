@@ -3,119 +3,833 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>chuanhoaAI - Lịch Trình Đi Trường Cá Nhân</title>
-    <!-- Google Fonts: Inter -->
+    <title>LuxApart Manager - Quản Lý Tòa Nhà Căn Hộ 10 Tầng (20 Phòng)</title>
+    <!-- Google Fonts: Inter & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- FontAwesome for icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome 6.4 for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <div class="app-container">
-        <!-- Header Section -->
-        <header class="app-header">
-            <div class="header-logo">
-                <i class="fa-solid fa-graduation-cap logo-icon"></i>
-                <div class="logo-text">
-                    <h1>chuanhoaAI</h1>
-                    <span>Lịch Học Tập & Đi Trường Cá Nhân</span>
+<body class="dark-theme">
+
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-building-user"></i>
+                </div>
+                <div class="brand-text">
+                    <h2>LuxApart</h2>
+                    <span>Tòa Nhà 10 Tầng (20 Căn)</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-menu">
+                <a href="#dashboard" class="menu-item active" data-target="view-dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Tổng Quan</span>
+                </a>
+                <a href="#tower-map" class="menu-item" data-target="view-tower-map">
+                    <i class="fa-solid fa-building"></i>
+                    <span>Sơ Đồ 10 Tầng</span>
+                    <span class="badge badge-count" id="badge-total-rooms">20</span>
+                </a>
+                <a href="#utilities" class="menu-item" data-target="view-utilities">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Ghi Điện Nước</span>
+                </a>
+                <a href="#invoices" class="menu-item" data-target="view-invoices">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                    <span>Hóa Đơn & VietQR</span>
+                    <span class="badge badge-warning hidden" id="badge-pending-bills">0</span>
+                </a>
+                <a href="#incidents" class="menu-item" data-target="view-incidents">
+                    <i class="fa-solid fa-wrench"></i>
+                    <span>Bảo Trì & Sự Cố</span>
+                    <span class="badge badge-danger hidden" id="badge-open-incidents">0</span>
+                </a>
+                <a href="#reports" class="menu-item" data-target="view-reports">
+                    <i class="fa-solid fa-vault"></i>
+                    <span>Báo Cáo Thu Chi</span>
+                </a>
+                <a href="#settings" class="menu-item" data-target="view-settings">
+                    <i class="fa-solid fa-gears"></i>
+                    <span>Cấu Hình & Dữ Liệu</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="quick-status">
+                    <span class="status-indicator"></span>
+                    <span>Đang hoạt động online</span>
+                </div>
+                <button id="btn-toggle-theme" class="theme-toggle-btn" title="Đổi giao diện Sáng / Tối">
+                    <i class="fa-solid fa-moon"></i> <span id="theme-text">Giao diện Tối</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Viewport -->
+        <main class="main-content">
+            <!-- Top Header Bar -->
+            <header class="top-bar">
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="global-search" placeholder="Tìm số phòng (ví dụ: 101, 802), tên khách, SĐT...">
+                </div>
+                
+                <div class="header-actions">
+                    <div class="month-picker-wrap">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <select id="current-month-select" class="month-select-dropdown">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    
+                    <button class="btn btn-primary" id="btn-quick-add-tenant">
+                        <i class="fa-solid fa-user-plus"></i> Nhận Phòng Mới
+                    </button>
+                    
+                    <button class="btn btn-success" id="btn-generate-all-bills">
+                        <i class="fa-solid fa-receipt"></i> Tạo Hóa Đơn Tháng
+                    </button>
+                </div>
+            </header>
+
+            <!-- VIEW 1: DASHBOARD -->
+            <section id="view-dashboard" class="content-view active">
+                <div class="view-header">
+                    <div>
+                        <h1>Tổng Quan Vận Hành Tòa Nhà</h1>
+                        <p class="subtitle">Báo cáo chỉ số hoạt động và tài chính tháng hiện tại</p>
+                    </div>
+                    <div class="view-header-btns">
+                        <button class="btn btn-outline" id="btn-export-backup-dash">
+                            <i class="fa-solid fa-download"></i> Tải File Sao Lưu
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPI Cards Grid -->
+                <div class="kpi-grid">
+                    <div class="kpi-card card-occupied">
+                        <div class="kpi-icon"><i class="fa-solid fa-door-closed"></i></div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Phòng Đã Cho Thuê</span>
+                            <h3 class="kpi-value" id="kpi-occupied-count">0 / 20</h3>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" id="kpi-occupancy-bar" style="width: 0%"></div>
+                            </div>
+                            <span class="kpi-subtext" id="kpi-occupancy-rate">Tỷ lệ lấp đầy: 0%</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card card-revenue">
+                        <div class="kpi-icon"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Tổng Doanh Thu Dự Kiến</span>
+                            <h3 class="kpi-value text-success" id="kpi-total-revenue">0 đ</h3>
+                            <span class="kpi-subtext">Tiền nhà + Điện nước + Dịch vụ</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card card-collected">
+                        <div class="kpi-icon"><i class="fa-solid fa-circle-check"></i></div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Đã Thu Hóa Đơn</span>
+                            <h3 class="kpi-value text-emerald" id="kpi-collected-amount">0 đ</h3>
+                            <span class="kpi-subtext" id="kpi-collected-percent">0% tổng hóa đơn</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card card-pending">
+                        <div class="kpi-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                        <div class="kpi-content">
+                            <span class="kpi-label">Công Nợ Còn Lại</span>
+                            <h3 class="kpi-value text-amber" id="kpi-pending-amount">0 đ</h3>
+                            <span class="kpi-subtext" id="kpi-pending-count">0 phòng chưa đóng</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Content Split -->
+                <div class="dashboard-split">
+                    <!-- Left: Quick Floor Map Overview -->
+                    <div class="dashboard-card main-card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-building"></i> Sơ Đồ Tòa Nhà 10 Tầng (Rút Gọn)</h3>
+                            <a href="#tower-map" class="link-btn" id="link-to-tower-map">Xem Chi Tiết <i class="fa-solid fa-arrow-right"></i></a>
+                        </div>
+                        <div class="card-body">
+                            <div class="mini-tower-grid" id="dash-mini-tower">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Incidents & Action Shortcuts -->
+                    <div class="dashboard-side-col">
+                        <div class="dashboard-card side-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-screwdriver-wrench"></i> Sự Cố Cần Xử Lý</h3>
+                                <button class="btn btn-sm btn-outline" id="btn-dash-add-incident">+ Báo Lỗi</button>
+                            </div>
+                            <div class="card-body" id="dash-incidents-list">
+                                <!-- Incidents list -->
+                            </div>
+                        </div>
+
+                        <div class="dashboard-card side-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-bolt-lightning"></i> Thao Tác Nhanh</h3>
+                            </div>
+                            <div class="card-body action-buttons-grid">
+                                <button class="action-shortcut-btn" id="shortcut-utilities">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    <span>Nhập Điện Nước</span>
+                                </button>
+                                <button class="action-shortcut-btn" id="shortcut-invoices">
+                                    <i class="fa-solid fa-qrcode"></i>
+                                    <span>Mã VietQR</span>
+                                </button>
+                                <button class="action-shortcut-btn" id="shortcut-report">
+                                    <i class="fa-solid fa-chart-column"></i>
+                                    <span>Báo Cáo Thu Chi</span>
+                                </button>
+                                <button class="action-shortcut-btn" id="shortcut-backup">
+                                    <i class="fa-solid fa-file-export"></i>
+                                    <span>Sao Lưu Dữ Liệu</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: TOWER MAP (SƠ ĐỒ 10 TẦNG) -->
+            <section id="view-tower-map" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Sơ Đồ Tòa Nhà 10 Tầng</h1>
+                        <p class="subtitle">Hiển thị trực quan trạng thái 20 phòng (Tầng 1 đến Tầng 10)</p>
+                    </div>
+                    <div class="legend-bar">
+                        <span class="legend-item"><span class="status-dot status-occupied"></span> Đã thuê</span>
+                        <span class="legend-item"><span class="status-dot status-vacant"></span> Phòng trống</span>
+                        <span class="legend-item"><span class="status-dot status-cleaning"></span> Chờ vệ sinh</span>
+                        <span class="legend-item"><span class="status-dot status-maintenance"></span> Bảo trì</span>
+                        <span class="legend-item"><span class="status-dot status-overdue"></span> Chưa đóng tiền</span>
+                    </div>
+                </div>
+
+                <div class="tower-wrapper">
+                    <div class="tower-roof">
+                        <i class="fa-solid fa-cloud"></i> TÒA NHÀ LUXAPART TOWER - 10 TẦNG <i class="fa-solid fa-building-circle-check"></i>
+                    </div>
+
+                    <!-- Tower Floors Container (Floor 10 down to Floor 1) -->
+                    <div class="tower-floors" id="tower-floors-container">
+                        <!-- Dynamic Floor Cards generated by JS -->
+                    </div>
+
+                    <div class="tower-base">
+                        <i class="fa-solid fa-car"></i> KHU VỰC ĐỂ XE & LỄ TÂN TẦNG TRỆT <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: BATCH UTILITY ENTRY (GHI ĐIỆN NƯỚC) -->
+            <section id="view-utilities" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Ghi Chỉ Số Điện & Nước Hàng Loạt</h1>
+                        <p class="subtitle">Nhập số điện, nước theo thứ tự 10 tầng cho 20 phòng dễ dàng</p>
+                    </div>
+                    <div class="view-header-btns">
+                        <button class="btn btn-success" id="btn-save-all-utilities">
+                            <i class="fa-solid fa-floppy-disk"></i> Lưu Tất Cả Chỉ Số
+                        </button>
+                    </div>
+                </div>
+
+                <div class="utilities-card">
+                    <div class="utility-toolbar">
+                        <div class="utility-info">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <span>Đơn giá mặc định: Điện <strong>4.000 đ/kWh</strong> | Nước <strong>30.000 đ/m³</strong>. Số tiêu thụ = (Số Mới - Số Cũ).</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline" id="btn-copy-prev-meters">
+                            <i class="fa-solid fa-arrow-rotate-right"></i> Đồng Bộ Số Cũ Từ Tháng Trước
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="data-table" id="utilities-table">
+                            <thead>
+                                <tr>
+                                    <th>Số Phòng</th>
+                                    <th>Khách Thuê</th>
+                                    <th>Điện Cũ (kWh)</th>
+                                    <th>Điện Mới (kWh)</th>
+                                    <th>Số Điện Dùng</th>
+                                    <th>Nước Cũ (m³)</th>
+                                    <th>Nước Mới (m³)</th>
+                                    <th>Số Nước Dùng</th>
+                                    <th>Thành Tiền Dự Kiến</th>
+                                </tr>
+                            </thead>
+                            <tbody id="utilities-tbody">
+                                <!-- Generated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: INVOICES & VIETQR -->
+            <section id="view-invoices" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Trung Tâm Hóa Đơn & Thanh Toán VietQR</h1>
+                        <p class="subtitle">Quản lý hóa đơn thu tiền nhà, tạo mã QR ngân hàng và sao chép nhắn Zalo</p>
+                    </div>
+                    <div class="view-header-btns">
+                        <button class="btn btn-success" id="btn-generate-invoices-view">
+                            <i class="fa-solid fa-plus"></i> Tạo Hóa Đơn Cho 20 Phòng
+                        </button>
+                    </div>
+                </div>
+
+                <div class="invoices-filter-bar">
+                    <div class="filter-group">
+                        <button class="filter-btn active" data-filter="all">Tất Cả Hóa Đơn (<span id="count-all-invoices">0</span>)</button>
+                        <button class="filter-btn" data-filter="pending">Chờ Thanh Toán (<span id="count-pending-invoices">0</span>)</button>
+                        <button class="filter-btn" data-filter="paid">Đã Thanh Toán (<span id="count-paid-invoices">0</span>)</button>
+                    </div>
+                    <div class="search-invoice">
+                        <input type="text" id="search-invoice-input" placeholder="Lọc theo phòng (VD: 501, 1002)...">
+                    </div>
+                </div>
+
+                <div class="invoices-grid" id="invoices-grid-container">
+                    <!-- Populated dynamically -->
+                </div>
+            </section>
+
+            <!-- VIEW 5: INCIDENTS & MAINTENANCE -->
+            <section id="view-incidents" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Quản Lý Bảo Trì & Sự Cố Tòa Nhà</h1>
+                        <p class="subtitle">Tiếp nhận thông tin hỏng hóc từ phòng khách và theo dõi chi phí sửa chữa</p>
+                    </div>
+                    <div class="view-header-btns">
+                        <button class="btn btn-primary" id="btn-open-incident-modal">
+                            <i class="fa-solid fa-plus"></i> Thêm Báo Lỗi Mới
+                        </button>
+                    </div>
+                </div>
+
+                <div class="incidents-layout">
+                    <div class="dashboard-card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-list-check"></i> Danh Sách Sự Cố Cần Xử Lý</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Ngày Tạo</th>
+                                            <th>Số Phòng</th>
+                                            <th>Mức Độ Priority</th>
+                                            <th>Mô Tả Sự Cố</th>
+                                            <th>Chi Phí Sửa (VNĐ)</th>
+                                            <th>Trạng Thái</th>
+                                            <th>Thao Tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="incidents-tbody">
+                                        <!-- Dynamic rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 6: FINANCIAL REPORT -->
+            <section id="view-reports" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Báo Cáo Doanh Thu & Lợi Nhuận</h1>
+                        <p class="subtitle">Thống kê thu chi, nợ tiền nhà và lợi nhuận ròng tòa nhà</p>
+                    </div>
+                    <div class="view-header-btns">
+                        <button class="btn btn-outline" id="btn-print-financial-report">
+                            <i class="fa-solid fa-print"></i> In Báo Cáo
+                        </button>
+                    </div>
+                </div>
+
+                <div class="report-summary-cards">
+                    <div class="report-card text-success">
+                        <span>Tổng Doanh Thu Hóa Đơn</span>
+                        <h2 id="report-total-rev">0 đ</h2>
+                    </div>
+                    <div class="report-card text-emerald">
+                        <span>Thực Thu (Đã Đóng)</span>
+                        <h2 id="report-actual-rev">0 đ</h2>
+                    </div>
+                    <div class="report-card text-rose">
+                        <span>Chi Phí Bảo Trì Vận Hành</span>
+                        <h2 id="report-total-exp">0 đ</h2>
+                    </div>
+                    <div class="report-card text-indigo">
+                        <span>Lợi Nhuận Ròng Thực Tế</span>
+                        <h2 id="report-net-profit">0 đ</h2>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-table-list"></i> Bảng Chi Tiết Doanh Thu 20 Phòng</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="data-table" id="report-table">
+                                <thead>
+                                    <tr>
+                                        <th>Số Phòng</th>
+                                        <th>Khách Thuê</th>
+                                        <th>Tiền Phòng</th>
+                                        <th>Tiền Điện</th>
+                                        <th>Tiền Nước</th>
+                                        <th>Dịch Vụ Khác</th>
+                                        <th>Tổng Cộng</th>
+                                        <th>Trạng Thái Thu</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-tbody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 7: SETTINGS & DATA -->
+            <section id="view-settings" class="content-view">
+                <div class="view-header">
+                    <div>
+                        <h1>Cấu Hình Đơn Giá Dịch Vụ & Sao Lưu Dữ Liệu</h1>
+                        <p class="subtitle">Thiết lập đơn giá điện nước, tài khoản ngân hàng VietQR và quản lý file backup</p>
+                    </div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- Service Pricing Config -->
+                    <div class="dashboard-card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-sliders"></i> Thiết Lập Đơn Giá Dịch Vụ Mặc Định</h3>
+                        </div>
+                        <div class="card-body">
+                            <form id="settings-form">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="set-elec-price">Đơn Giá Điện (đ/kWh)</label>
+                                        <input type="number" id="set-elec-price" class="form-input" value="4000">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="set-water-price">Đơn Giá Nước (đ/m³)</label>
+                                        <input type="number" id="set-water-price" class="form-input" value="30000">
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="set-net-price">Phí Internet / Phòng (đ/tháng)</label>
+                                        <input type="number" id="set-net-price" class="form-input" value="100000">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="set-service-price">Phí An Ninh & Thang Máy (đ/tháng)</label>
+                                        <input type="number" id="set-service-price" class="form-input" value="150000">
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="set-motorbike-price">Phí Gửi Xe Máy (đ/xe/tháng)</label>
+                                        <input type="number" id="set-motorbike-price" class="form-input" value="100000">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="set-car-price">Phí Gửi Ô Tô (đ/xe/tháng)</label>
+                                        <input type="number" id="set-car-price" class="form-input" value="1200000">
+                                    </div>
+                                </div>
+
+                                <hr class="form-divider">
+
+                                <h4 class="form-section-title"><i class="fa-solid fa-qrcode"></i> Thông Tin Ngân Hàng Tạo Mã VietQR</h4>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label for="set-bank-name">Ngân Hàng (Mã Ngân Hàng)</label>
+                                        <select id="set-bank-name" class="form-input">
+                                            <option value="MB">MBBank (Ngân Hàng Quân Đội)</option>
+                                            <option value="VCB">Vietcombank</option>
+                                            <option value="TCB">Techcombank</option>
+                                            <option value="VPB">VPBank</option>
+                                            <option value="ACB">ACB</option>
+                                            <option value="BIDV">BIDV</option>
+                                            <option value="CTG">VietinBank</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="set-bank-acc">Số Tài Khoản Ngân Hàng</label>
+                                        <input type="text" id="set-bank-acc" class="form-input" value="999988889999">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="set-bank-owner">Tên Chủ Tài Khoản (Viết hoa không dấu)</label>
+                                    <input type="text" id="set-bank-owner" class="form-input" value="CHỦ TÒA NHÀ LUXAPART">
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa-solid fa-floppy-disk"></i> Lưu Cấu Hình Đơn Giá
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Backup & Restore -->
+                    <div class="dashboard-card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-database"></i> Sao Lưu & Phục Hồi Dữ Liệu</h3>
+                        </div>
+                        <div class="card-body space-y-4">
+                            <p class="text-muted">Dữ liệu tòa nhà được lưu tự động trên trình duyệt. Bạn nên tải file sao lưu về máy để phòng ngừa hư hỏng thiết bị.</p>
+                            
+                            <div class="backup-box">
+                                <h4><i class="fa-solid fa-file-export"></i> Xuất File Sao Lưu (.json)</h4>
+                                <p>Tải toàn bộ dữ liệu 20 phòng, hợp đồng, hóa đơn và lịch sử điện nước.</p>
+                                <button class="btn btn-outline" id="btn-export-json">
+                                    <i class="fa-solid fa-download"></i> Tải File Backup (.json)
+                                </button>
+                            </div>
+
+                            <div class="backup-box">
+                                <h4><i class="fa-solid fa-file-import"></i> Phục Hồi Dữ Liệu Từ File</h4>
+                                <p>Chọn file backup (.json) đã lưu trước đây để đè lại dữ liệu.</p>
+                                <input type="file" id="import-json-file" accept=".json" class="hidden">
+                                <button class="btn btn-outline" id="btn-trigger-import">
+                                    <i class="fa-solid fa-upload"></i> Chọn File Để Phục Hồi
+                                </button>
+                            </div>
+
+                            <div class="backup-box warning-box">
+                                <h4><i class="fa-solid fa-arrow-rotate-left text-danger"></i> Tải Lại Dữ Liệu Mẫu 20 Phòng</h4>
+                                <p>Xóa dữ liệu hiện tại và khởi tạo lại 20 phòng mẫu (10 Tầng x 2 Phòng) với dữ liệu demo ban đầu.</p>
+                                <button class="btn btn-danger" id="btn-reset-demo">
+                                    <i class="fa-solid fa-trash-can"></i> Đặt Lại Dữ Liệu Mẫu
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL 1: ROOM DETAILS / CHECK-IN / EDIT -->
+    <div class="modal-backdrop" id="modal-room-detail">
+        <div class="modal-box modal-lg">
+            <div class="modal-header">
+                <h3 id="modal-room-title"><i class="fa-solid fa-door-open"></i> Chi Tiết Phòng 101</h3>
+                <button class="modal-close" data-close="modal-room-detail">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="room-drawer-tabs">
+                    <button class="tab-btn active" data-tab="tab-room-info">Thông Tin & Hợp Đồng</button>
+                    <button class="tab-btn" data-tab="tab-room-checkin">Nhận Phòng / Đổi Khách</button>
+                    <button class="tab-btn" data-tab="tab-room-history">Lịch Sử Hóa Đơn</button>
+                </div>
+
+                <!-- Tab 1: Info & Contract -->
+                <div id="tab-room-info" class="tab-content active">
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">Số Phòng & Tầng:</span>
+                            <span class="info-value" id="drawer-room-num">101 (Tầng 1)</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Trạng Thái:</span>
+                            <span class="info-value" id="drawer-room-status">Đã Thuê</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Giá Thuê Phòng:</span>
+                            <span class="info-value text-success" id="drawer-room-price">8.500.000 đ/tháng</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Khách Hàng Hiện Tại:</span>
+                            <span class="info-value" id="drawer-tenant-name">Nguyễn Văn A</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Số Điện Thoại / Zalo:</span>
+                            <span class="info-value" id="drawer-tenant-phone">0901234567</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Số CCCD / Hộ Chiếu:</span>
+                            <span class="info-value" id="drawer-tenant-id">012345678901</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Ngày Nhận Phòng:</span>
+                            <span class="info-value" id="drawer-start-date">01/01/2026</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Tiền Đặt Cọc:</span>
+                            <span class="info-value" id="drawer-deposit">8.500.000 đ</span>
+                        </div>
+                        <div class="info-item full-width">
+                            <span class="info-label">Dịch Vụ Đã Đăng Ký:</span>
+                            <div class="tags-container" id="drawer-registered-services">
+                                <!-- Tags -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="drawer-actions-bar">
+                        <button class="btn btn-outline" id="btn-drawer-quick-invoice">
+                            <i class="fa-solid fa-file-invoice"></i> Lập Hóa Đơn Phòng Này
+                        </button>
+                        <button class="btn btn-danger" id="btn-drawer-checkout">
+                            <i class="fa-solid fa-arrow-right-from-bracket"></i> Trả Phòng / Thanh Lý
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Check-in / Edit Form -->
+                <div id="tab-room-checkin" class="tab-content">
+                    <form id="form-checkin">
+                        <input type="hidden" id="checkin-room-id">
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="checkin-tenant-name">Họ và Tên Khách Thuê (*)</label>
+                                <input type="text" id="checkin-tenant-name" class="form-input" placeholder="Ví dụ: Trần Thị B" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="checkin-tenant-phone">Số Điện Thoại / Zalo (*)</label>
+                                <input type="text" id="checkin-tenant-phone" class="form-input" placeholder="0987654321" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="checkin-tenant-id">Số CCCD / Hộ Chiếu</label>
+                                <input type="text" id="checkin-tenant-id" class="form-input" placeholder="034099xxxxxx">
+                            </div>
+                            <div class="form-group">
+                                <label for="checkin-rent-price">Giá Thuê Phòng (đ/tháng) (*)</label>
+                                <input type="number" id="checkin-rent-price" class="form-input" value="8500000" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="checkin-start-date">Ngày Bắt Đầu Hợp Đồng</label>
+                                <input type="date" id="checkin-start-date" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="checkin-deposit">Tiền Đặt Cọc (VNĐ)</label>
+                                <input type="number" id="checkin-deposit" class="form-input" value="8500000">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="checkin-init-elec">Chỉ Số Điện Ban Đầu (kWh)</label>
+                                <input type="number" id="checkin-init-elec" class="form-input" value="0">
+                            </div>
+                            <div class="form-group">
+                                <label for="checkin-init-water">Chỉ Số Nước Ban Đầu (m³)</label>
+                                <input type="number" id="checkin-init-water" class="form-input" value="0">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Dịch Vụ Sử Dụng Kèm Theo:</label>
+                            <div class="checkbox-grid">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="checkin-service-net" checked> Internet WiFi (100.000đ)
+                                </label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="checkin-service-sec" checked> Phí Quản Lý & Thang Máy (150.000đ)
+                                </label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="checkin-service-moto" checked> Gửi Xe Máy (100.000đ/xe)
+                                </label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="checkin-service-car"> Gửi Ô Tô (1.200.000đ/xe)
+                                </label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-success full-width">
+                            <i class="fa-solid fa-check"></i> Lưu Hợp Đồng & Cho Thuê Phòng
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Tab 3: Invoice History -->
+                <div id="tab-room-history" class="tab-content">
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Kỳ Hóa Đơn</th>
+                                    <th>Tổng Tiền</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Ngày Thanh Toán</th>
+                                </tr>
+                            </thead>
+                            <tbody id="drawer-invoice-history-tbody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: INVOICE & VIETQR PREVIEW -->
+    <div class="modal-backdrop" id="modal-invoice-view">
+        <div class="modal-box modal-lg">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-receipt"></i> Hóa Đơn Thu Tiền & Mã VietQR</h3>
+                <button class="modal-close" data-close="modal-invoice-view">&times;</button>
+            </div>
+            <div class="modal-body" id="invoice-printable-area">
+                <!-- Printable Receipt Sheet -->
+                <div class="receipt-paper">
+                    <div class="receipt-header">
+                        <div class="receipt-brand">
+                            <h2>LUXAPART TOWER</h2>
+                            <p>Tòa nhà Căn hộ Cao cấp 10 Tầng</p>
+                        </div>
+                        <div class="receipt-meta">
+                            <h3 id="inv-modal-number">HÓA ĐƠN #INV-101</h3>
+                            <p id="inv-modal-date">Ngày lập: 01/08/2026</p>
+                        </div>
+                    </div>
+
+                    <div class="receipt-tenant-info">
+                        <p><strong>Căn hộ:</strong> <span id="inv-modal-room">Phòng 101 (Tầng 1)</span></p>
+                        <p><strong>Khách thuê:</strong> <span id="inv-modal-tenant">Nguyễn Văn A</span></p>
+                        <p><strong>Kỳ thu tiền:</strong> <span id="inv-modal-period">Tháng 08/2026</span></p>
+                    </div>
+
+                    <table class="receipt-table">
+                        <thead>
+                            <tr>
+                                <th>Nội Dung Chi Tiết</th>
+                                <th>Số Lượng / Chỉ Số</th>
+                                <th>Đơn Giá</th>
+                                <th class="text-right">Thành Tiền (VNĐ)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inv-modal-table-body">
+                            <!-- Populated -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-right"><strong>TỔNG CỘNG THANH TOÁN:</strong></td>
+                                <td class="text-right"><strong class="text-success price-lg" id="inv-modal-grand-total">0 đ</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <!-- VietQR Payment Section -->
+                    <div class="vietqr-container">
+                        <div class="vietqr-code-box">
+                            <img id="inv-modal-qr-img" src="" alt="Mã VietQR Chuyển Khoản" class="qr-img">
+                            <span class="qr-subtext">Quét mã bằng App Ngân Hàng bất kỳ</span>
+                        </div>
+                        <div class="vietqr-details">
+                            <h4><i class="fa-solid fa-building-columns"></i> Thông Tin Chuyển Khoản</h4>
+                            <p>Ngân hàng: <strong id="inv-bank-name">MBBank</strong></p>
+                            <p>Số tài khoản: <strong id="inv-bank-acc">999988889999</strong></p>
+                            <p>Chủ tài khoản: <strong id="inv-bank-owner">CHỦ TÒA NHÀ LUXAPART</strong></p>
+                            <p>Cú pháp CK: <strong id="inv-bank-memo" class="highlight-memo">P101 THANG08</strong></p>
+                        </div>
+                    </div>
                 </div>
             </div>
             
-            <div class="header-controls">
-                <div class="control-group">
-                    <label for="user-name-input"><i class="fa-solid fa-user-edit"></i> Họ và Tên</label>
-                    <input type="text" id="user-name-input" class="form-input-name" placeholder="Nhập tên..." value="Trần Quang Nguyên">
-                </div>
-                
-                <div class="control-group">
-                    <label for="month-select"><i class="fa-solid fa-calendar-days"></i> Tháng</label>
-                    <select id="month-select" class="form-select">
-                        <!-- Will be populated by JS -->
-                    </select>
-                </div>
-                
-                <div class="control-group">
-                    <label for="year-select"><i class="fa-solid fa-clock"></i> Năm</label>
-                    <select id="year-select" class="form-select">
-                        <!-- Will be populated by JS -->
-                    </select>
-                </div>
-
-                <div class="action-buttons">
-                    <button id="btn-export-csv" class="btn btn-success">
-                        <i class="fa-solid fa-file-csv"></i> Xuất File Excel (CSV)
-                    </button>
-                    <button id="btn-print" class="btn btn-secondary">
-                        <i class="fa-solid fa-print"></i> In Bản Kế Hoạch (A4)
-                    </button>
-                    <button id="btn-clear-month" class="btn btn-danger">
-                        <i class="fa-solid fa-eraser"></i> Xóa Lịch Tháng Này
-                    </button>
-                </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="btn-copy-zalo-msg">
+                    <i class="fa-solid fa-comment-sms"></i> Sao Chép Tin Nhắn Zalo
+                </button>
+                <button class="btn btn-secondary" id="btn-print-invoice">
+                    <i class="fa-solid fa-print"></i> In Hóa Đơn (A5/A4)
+                </button>
+                <button class="btn btn-success" id="btn-mark-paid-modal">
+                    <i class="fa-solid fa-circle-check"></i> Đánh Dấu Đã Thu Tiền
+                </button>
             </div>
-        </header>
-
-        <!-- Stats Section -->
-        <section class="stats-overview">
-            <div class="stat-card card-work">
-                <div class="stat-icon"><i class="fa-solid fa-briefcase"></i></div>
-                <div class="stat-info">
-                    <span class="stat-label">Số Ca Đi Làm</span>
-                    <span id="stat-work-days" class="stat-value">0</span>
-                </div>
-            </div>
-            <div class="stat-card card-school">
-                <div class="stat-icon"><i class="fa-solid fa-school"></i></div>
-                <div class="stat-info">
-                    <span class="stat-label">Số Ca Đi Trường</span>
-                    <span id="stat-school-days" class="stat-value">0</span>
-                </div>
-            </div>
-            <div class="stat-card card-holiday">
-                <div class="stat-icon"><i class="fa-solid fa-umbrella-beach"></i></div>
-                <div class="stat-info">
-                    <span class="stat-label">Nghỉ Lễ / Tết</span>
-                    <span id="stat-holidays" class="stat-value">0</span>
-                </div>
-            </div>
-            <div class="stat-card card-off">
-                <div class="stat-icon"><i class="fa-solid fa-circle-xmark"></i></div>
-                <div class="stat-info">
-                    <span class="stat-label">Số Ca Nghỉ Làm</span>
-                    <span id="stat-off-days" class="stat-value">0</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- Calendar Section -->
-        <main class="calendar-wrapper">
-            <div class="calendar-card">
-                <div class="calendar-header-info">
-                    <h2 id="calendar-title">BẢNG LỊCH TRÌNH CHI TIẾT - THÁNG 06/2026</h2>
-                    <div class="legend-container">
-                        <span class="legend-item"><span class="badge badge-work"><i class="fa-solid fa-briefcase"></i></span> Đi làm</span>
-                        <span class="legend-item"><span class="badge badge-study"><i class="fa-solid fa-school"></i></span> Đi trường</span>
-                        <span class="legend-item"><span class="badge badge-holiday"><i class="fa-solid fa-umbrella-beach"></i></span> Nghỉ lễ</span>
-                        <span class="legend-item"><span class="badge badge-off"><i class="fa-solid fa-circle-xmark"></i></span> Nghỉ làm</span>
-                        <span class="legend-item"><span class="badge badge-empty"><i class="fa-solid fa-minus"></i></span> Chưa xếp</span>
-                    </div>
-                </div>
-                
-                <!-- Weekly segmented tables container -->
-                <div id="weeks-container" class="weeks-container">
-                    <!-- Weekly tables will be generated by JS -->
-                </div>
-            </div>
-        </main>
-
-        <!-- Footer -->
-        <footer class="app-footer">
-            <p>&copy; 2026 chuanhoaAI. Bản quyền thuộc về Antigravity.</p>
-        </footer>
+        </div>
     </div>
+
+    <!-- MODAL 3: ADD INCIDENT -->
+    <div class="modal-backdrop" id="modal-add-incident">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-triangle-exclamation"></i> Thêm Báo Lỗi / Sửa Chữa Mới</h3>
+                <button class="modal-close" data-close="modal-add-incident">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="form-add-incident">
+                    <div class="form-group">
+                        <label for="inc-room-select">Chọn Phòng / Khu Vực (*)</label>
+                        <select id="inc-room-select" class="form-input" required>
+                            <!-- 20 rooms + Building general -->
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="inc-priority">Mức Độ Ưu Tiên (*)</label>
+                        <select id="inc-priority" class="form-input" required>
+                            <option value="Normal">🟡 Bình thường (Trong 24h)</option>
+                            <option value="Urgent">🔴 Khẩn cấp (Xử lý ngay)</option>
+                            <option value="Low">🔵 Thấp (Khi có thời gian)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="inc-desc">Mô Tả Chi Tiết Sự Cố (*)</label>
+                        <textarea id="inc-desc" class="form-input" rows="3" placeholder="Ví dụ: Phòng 801 bị rò rỉ nước ở lavabo nhà vệ sinh..." required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="inc-cost">Dự Kiến Chi Phí Sửa Chữa (VNĐ)</label>
+                        <input type="number" id="inc-cost" class="form-input" value="0">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary full-width">
+                        <i class="fa-solid fa-floppy-disk"></i> Lưu Báo Lỗi Sửa Chữa
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
 
     <script src="app.js"></script>
 </body>

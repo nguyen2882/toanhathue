@@ -1,603 +1,1281 @@
-// State Management
-let scheduleData = {}; // Format: { 'YYYY-MM-DD_sang': { status, notes }, 'YYYY-MM-DD_chieu': { status, notes } }
-let userName = "Trần Quang Nguyên";
-let currentMonth = 5; // June (0-indexed, so 5 is June)
-let currentYear = 2026;
+/* ==========================================================================
+   LuxApart Manager v2.1 - Core JavaScript Engine
+   Tòa Nhà 10 Tầng (20 Phòng: P101 - P1002)
+   ========================================================================== */
 
-// Date Names Helper
-const WEEKDAY_NAMES = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+(function () {
+    const STORAGE_KEY = 'luxapart_manager_v21';
 
-// Status options mapping for labels
-const STATUS_LABELS = {
-    'work': 'Đi làm',
-    'study': 'Đi trường',
-    'holiday': 'Nghỉ lễ',
-    'off': 'Nghỉ làm',
-    '': 'Chưa xếp'
-};
+    // Current Date Context
+    const now = new Date();
+    const currentMonthStr = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
 
-// Seed Mock Data if first time opening
-function seedMockWeeklySchedule(month, year) {
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const mockSchedule = {};
-    
-    // Seed some mock schedules for morning and afternoon
-    for (let day = 1; day <= daysInMonth; day++) {
-        const date = new Date(year, month, day);
-        const dayOfWeek = date.getDay(); // 0 is Sunday, 6 is Saturday
-        const dateStr = formatDateString(year, month, day);
+    // Default Application State
+    let state = {
+        settings: {
+            elecPrice: 4000,
+            waterPrice: 30000,
+            netPrice: 100000,
+            servicePrice: 150000,
+            motorbikePrice: 100000,
+            carPrice: 1200000,
+            bankName: 'MB',
+            bankAcc: '999988889999',
+            bankOwner: 'CHỦ TÒA NHÀ LUXAPART'
+        },
+        rooms: [],
+        invoices: [],
+        incidents: [],
+        selectedMonth: currentMonthStr,
+        theme: 'dark'
+    };
+
+    // Initialize Demo Rooms Structure (10 Floors x 2 Rooms = 20 Rooms)
+    function generateDemoRooms() {
+        const rooms = [];
+        const tenantNames = [
+            "Nguyễn Văn An", "Trần Thị Bích", "Lê Hoàng Cường", "Phạm Minh Đức",
+            "Vũ Thu Trang", "Đỗ Hữu Hùng", "Bùi Ngọc Anh", "Hoàng Kim Long",
+            "Đặng Thanh Thảo", "Ngo Quang Huy", "Dương Quốc Bảo", "Lý Mỹ Linh"
+        ];
         
-        const keySang = `${dateStr}_sang`;
-        const keyChieu = `${dateStr}_chieu`;
-        
-        if (dayOfWeek === 0) {
-            // Sunday: off work
-            mockSchedule[keySang] = { status: 'off', notes: 'Nghỉ cuối tuần' };
-            mockSchedule[keyChieu] = { status: 'off', notes: 'Nghỉ cuối tuần' };
-        } else if (dayOfWeek === 6) {
-            // Saturday: off work or school session
-            if (day === 6 || day === 20) {
-                mockSchedule[keySang] = { status: 'study', notes: 'Học buổi sáng chuyên đề AI' };
-                mockSchedule[keyChieu] = { status: 'off', notes: 'Nghỉ cuối tuần' };
-            } else {
-                mockSchedule[keySang] = { status: 'off', notes: 'Nghỉ cuối tuần' };
-                mockSchedule[keyChieu] = { status: 'off', notes: 'Nghỉ cuối tuần' };
+        let nameIdx = 0;
+
+        for (let floor = 10; floor >= 1; floor--) {
+            for (let num = 1; num <= 2; num++) {
+                const roomNumber = floor === 10 ? `100${num}` : `${floor}0${num}`;
+                
+                // Determine initial room status & tenant for demo richness
+                let status = 'occupied';
+                let tenant = null;
+                let price = 8500000;
+
+                if (floor === 10) price = 12500000; // Penthouse rate
+                else if (floor >= 7) price = 9500000;
+                else if (floor >= 4) price = 8500000;
+                else price = 7800000;
+
+                // Set a few rooms vacant or in cleaning for realistic demo
+                if (roomNumber === '202' || roomNumber === '601' || roomNumber === '902') {
+                    status = 'vacant';
+                } else if (roomNumber === '402') {
+                    status = 'cleaning';
+                } else if (roomNumber === '701') {
+                    status = 'maintenance';
+                } else {
+                    const tName = tenantNames[nameIdx % tenantNames.length];
+                    nameIdx++;
+                    tenant = {
+                        name: tName,
+                        phone: `090${Math.floor(1000000 + Math.random() * 9000000)}`,
+                        idCard: `0340${Math.floor(100000000 + Math.random() * 900000000)}`,
+                        startDate: '2026-01-15',
+                        deposit: price,
+                        services: ['net', 'sec', 'moto']
+                    };
+                }
+
+                // Randomize sample electricity/water meters
+                const prevElec = Math.floor(100 + Math.random() * 200);
+                const currElec = status === 'occupied' ? prevElec + Math.floor(80 + Math.random() * 100) : prevElec;
+                
+                const prevWater = Math.floor(10 + Math.random() * 20);
+                const currWater = status === 'occupied' ? prevWater + Math.floor(5 + Math.random() * 10) : prevWater;
+
+                rooms.push({
+                    id: roomNumber,
+                    floor: floor,
+                    number: roomNumber,
+                    rentPrice: price,
+                    status: status,
+                    tenant: tenant,
+                    prevElec: prevElec,
+                    currElec: currElec,
+                    prevWater: prevWater,
+                    currWater: currWater
+                });
+            }
+        }
+
+        return rooms;
+    }
+
+    // Initialize Demo Invoices
+    function generateDemoInvoices(rooms, settings) {
+        const invoices = [];
+        rooms.filter(r => r.status === 'occupied').forEach((room, idx) => {
+            const elecUsage = Math.max(0, room.currElec - room.prevElec);
+            const waterUsage = Math.max(0, room.currWater - room.prevWater);
+
+            const elecAmount = elecUsage * settings.elecPrice;
+            const waterAmount = waterUsage * settings.waterPrice;
+            const netAmount = room.tenant.services.includes('net') ? settings.netPrice : 0;
+            const secAmount = room.tenant.services.includes('sec') ? settings.servicePrice : 0;
+            const motoAmount = room.tenant.services.includes('moto') ? settings.motorbikePrice : 0;
+            const carAmount = room.tenant.services.includes('car') ? settings.carPrice : 0;
+
+            const total = room.rentPrice + elecAmount + waterAmount + netAmount + secAmount + motoAmount + carAmount;
+            const isPaid = idx % 2 === 0; // Alternate paid / pending for demo
+
+            invoices.push({
+                id: `INV-${room.number}-${currentMonthStr.replace('/', '')}`,
+                roomId: room.number,
+                tenantName: room.tenant.name,
+                month: currentMonthStr,
+                createdDate: '01/08/2026',
+                rentPrice: room.rentPrice,
+                elecUsage: elecUsage,
+                elecAmount: elecAmount,
+                waterUsage: waterUsage,
+                waterAmount: waterAmount,
+                otherServicesAmount: netAmount + secAmount + motoAmount + carAmount,
+                totalAmount: total,
+                status: isPaid ? 'paid' : 'pending',
+                paidDate: isPaid ? '03/08/2026' : null
+            });
+        });
+
+        return invoices;
+    }
+
+    // Initialize Demo Maintenance Incidents
+    function generateDemoIncidents() {
+        return [
+            {
+                id: 'INC-101',
+                date: '05/08/2026',
+                roomId: '801',
+                priority: 'Urgent',
+                desc: 'Điều hòa chảy nước ở phòng khách',
+                cost: 350000,
+                status: 'pending'
+            },
+            {
+                id: 'INC-102',
+                date: '02/08/2026',
+                roomId: '701',
+                priority: 'Normal',
+                desc: 'Thay thế vòi hoa sen bị gãy',
+                cost: 200000,
+                status: 'completed'
+            }
+        ];
+    }
+
+    // Load state from localStorage or initialize
+    function loadState() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            try {
+                state = JSON.parse(saved);
+            } catch (e) {
+                console.error("Failed to parse stored state, resetting.", e);
+                resetToDefaults();
             }
         } else {
-            // Weekdays (Monday - Friday)
-            if (dayOfWeek === 1 || dayOfWeek === 3) {
-                // Mon, Wed: Work morning, School afternoon
-                mockSchedule[keySang] = { status: 'work', notes: 'Làm việc tại công ty (Dự án A)' };
-                mockSchedule[keyChieu] = { status: 'study', notes: 'Học Lý thuyết đồ thị (Phòng 301)' };
-            } else if (dayOfWeek === 2 || dayOfWeek === 4) {
-                // Tue, Thu: Work full day
-                mockSchedule[keySang] = { status: 'work', notes: 'Làm việc tại văn phòng' };
-                mockSchedule[keyChieu] = { status: 'work', notes: 'Họp tiến độ dự án' };
-            } else if (dayOfWeek === 5) {
-                // Friday: School morning, Work afternoon
-                mockSchedule[keySang] = { status: 'study', notes: 'Học Thực hành Cấu trúc dữ liệu' };
-                mockSchedule[keyChieu] = { status: 'work', notes: 'Làm việc tại công ty' };
+            resetToDefaults();
+        }
+    }
+
+    function resetToDefaults() {
+        state.settings = {
+            elecPrice: 4000,
+            waterPrice: 30000,
+            netPrice: 100000,
+            servicePrice: 150000,
+            motorbikePrice: 100000,
+            carPrice: 1200000,
+            bankName: 'MB',
+            bankAcc: '999988889999',
+            bankOwner: 'CHỦ TÒA NHÀ LUXAPART'
+        };
+        state.rooms = generateDemoRooms();
+        state.invoices = generateDemoInvoices(state.rooms, state.settings);
+        state.incidents = generateDemoIncidents();
+        state.selectedMonth = currentMonthStr;
+        state.theme = 'dark';
+        saveState();
+    }
+
+    function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // Toast Notification helper
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        
+        let iconClass = 'fa-circle-info';
+        if (type === 'success') iconClass = 'fa-circle-check';
+        if (type === 'error') iconClass = 'fa-triangle-exclamation';
+
+        toast.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${message}</span>`;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 3500);
+    }
+
+    // Currency Formatter
+    function formatMoney(amount) {
+        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+    }
+
+    // RENDER FUNCTIONS
+
+    // 1. Render Dashboard KPIs & Mini Tower
+    function renderDashboard() {
+        const totalRooms = state.rooms.length; // 20
+        const occupiedRooms = state.rooms.filter(r => r.status === 'occupied').length;
+        const occRate = Math.round((occupiedRooms / totalRooms) * 100);
+
+        document.getElementById('kpi-occupied-count').textContent = `${occupiedRooms} / ${totalRooms}`;
+        document.getElementById('kpi-occupancy-bar').style.width = `${occRate}%`;
+        document.getElementById('kpi-occupancy-rate').textContent = `Tỷ lệ lấp đầy: ${occRate}%`;
+
+        // Calculate Revenue KPIs for selected month
+        const currentMonthInvoices = state.invoices.filter(i => i.month === state.selectedMonth);
+        const totalRev = currentMonthInvoices.reduce((sum, i) => sum + i.totalAmount, 0);
+        const collectedRev = currentMonthInvoices.filter(i => i.status === 'paid').reduce((sum, i) => sum + i.totalAmount, 0);
+        const pendingInvoices = currentMonthInvoices.filter(i => i.status === 'pending');
+        const pendingAmount = pendingInvoices.reduce((sum, i) => sum + i.totalAmount, 0);
+
+        document.getElementById('kpi-total-revenue').textContent = formatMoney(totalRev);
+        document.getElementById('kpi-collected-amount').textContent = formatMoney(collectedRev);
+        document.getElementById('kpi-collected-percent').textContent = totalRev > 0 ? `${Math.round((collectedRev / totalRev) * 100)}% tổng hóa đơn` : '0%';
+        document.getElementById('kpi-pending-amount').textContent = formatMoney(pendingAmount);
+        document.getElementById('kpi-pending-count').textContent = `${pendingInvoices.length} phòng chưa đóng`;
+
+        // Render Mini Tower Grid on Dashboard (10 floors)
+        const miniTowerEl = document.getElementById('dash-mini-tower');
+        if (miniTowerEl) {
+            miniTowerEl.innerHTML = '';
+            for (let floor = 10; floor >= 1; floor--) {
+                const floorRooms = state.rooms.filter(r => r.floor === floor);
+                const row = document.createElement('div');
+                row.className = 'mini-floor-row';
+                
+                let roomsHTML = floorRooms.map(r => {
+                    let statusClass = `status-${r.status}`;
+                    let statusText = r.status === 'occupied' ? (r.tenant ? r.tenant.name : 'Đã thuê') : 
+                                    r.status === 'vacant' ? 'Phòng Trống' : 
+                                    r.status === 'cleaning' ? 'Vệ sinh' : 'Bảo trì';
+                    return `
+                        <div class="mini-room-card ${statusClass}" data-room-id="${r.number}">
+                            <span class="mini-room-num">P.${r.number}</span>
+                            <span class="mini-room-tenant">${statusText}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                row.innerHTML = `
+                    <span class="mini-floor-label">Tầng ${floor}</span>
+                    <div class="mini-rooms-flex">${roomsHTML}</div>
+                `;
+                miniTowerEl.appendChild(row);
             }
         }
-    }
-    
-    // Add a holiday example
-    const holidayDateStr = formatDateString(year, month, 15);
-    mockSchedule[`${holidayDateStr}_sang`] = { status: 'holiday', notes: 'Nghỉ lễ Giữa kỳ' };
-    mockSchedule[`${holidayDateStr}_chieu`] = { status: 'holiday', notes: 'Nghỉ lễ Giữa kỳ' };
-    
-    return mockSchedule;
-}
 
-// Helpers
-function formatDateString(year, month, day) {
-    const mm = String(month + 1).padStart(2, '0');
-    const dd = String(day).padStart(2, '0');
-    return `${year}-${mm}-${dd}`;
-}
-
-// Format date to DD/MM
-function formatDateDDMM(date) {
-    const dd = String(date.getDate()).padStart(2, '0');
-    const mm = String(date.getMonth() + 1).padStart(2, '0');
-    return `${dd}/${mm}`;
-}
-
-// Debounce helper to avoid saving on every single keystroke
-function debounce(func, delay) {
-    let timeout;
-    return function (...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), delay);
-    };
-}
-
-// Save & Load
-function loadData() {
-    const storedSchedule = localStorage.getItem('chuanhoaai_weekly_schedule');
-    const storedMonth = localStorage.getItem('chuanhoaai_month');
-    const storedYear = localStorage.getItem('chuanhoaai_year');
-    const storedName = localStorage.getItem('chuanhoaai_username');
-
-    // Default to current date (June 2026 based on metadata)
-    const now = new Date("2026-06-25T10:09:02+07:00");
-    currentMonth = storedMonth ? parseInt(storedMonth) : now.getMonth();
-    currentYear = storedYear ? parseInt(storedYear) : now.getFullYear();
-    userName = storedName ? storedName : "Trần Quang Nguyên";
-
-    if (storedSchedule) {
-        scheduleData = JSON.parse(storedSchedule);
-    } else {
-        // First time opening: seed mock data
-        scheduleData = seedMockWeeklySchedule(currentMonth, currentYear);
-        saveData();
-    }
-}
-
-function saveData() {
-    localStorage.setItem('chuanhoaai_weekly_schedule', JSON.stringify(scheduleData));
-    localStorage.setItem('chuanhoaai_month', currentMonth);
-    localStorage.setItem('chuanhoaai_year', currentYear);
-    localStorage.setItem('chuanhoaai_username', userName);
-}
-
-// Populate Filter Dropdowns
-function populateFilters() {
-    const monthSelect = document.getElementById('month-select');
-    const yearSelect = document.getElementById('year-select');
-    
-    monthSelect.innerHTML = '';
-    yearSelect.innerHTML = '';
-    
-    // Months 1-12
-    for (let i = 0; i < 12; i++) {
-        const option = document.createElement('option');
-        option.value = i;
-        option.textContent = `Tháng ${i + 1}`;
-        if (i === currentMonth) option.selected = true;
-        monthSelect.appendChild(option);
-    }
-    
-    // Years (currentYear - 3 to currentYear + 5)
-    const startYear = currentYear - 3;
-    const endYear = currentYear + 5;
-    for (let i = startYear; i <= endYear; i++) {
-        const option = document.createElement('option');
-        option.value = i;
-        option.textContent = `Năm ${i}`;
-        if (i === currentYear) option.selected = true;
-        yearSelect.appendChild(option);
-    }
-}
-
-// Calculate and Update Stats
-function updateStats() {
-    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    let workSessions = 0;
-    let schoolSessions = 0;
-    let holidaySessions = 0;
-    let offSessions = 0;
-
-    for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = formatDateString(currentYear, currentMonth, day);
-        const keySang = `${dateStr}_sang`;
-        const keyChieu = `${dateStr}_chieu`;
-        
-        const dataSang = scheduleData[keySang] || { status: '', notes: '' };
-        const dataChieu = scheduleData[keyChieu] || { status: '', notes: '' };
-        
-        // Count Sáng
-        if (dataSang.status === 'work') workSessions++;
-        else if (dataSang.status === 'study') schoolSessions++;
-        else if (dataSang.status === 'holiday') holidaySessions++;
-        else if (dataSang.status === 'off') offSessions++;
-
-        // Count Chiều
-        if (dataChieu.status === 'work') workSessions++;
-        else if (dataChieu.status === 'study') schoolSessions++;
-        else if (dataChieu.status === 'holiday') holidaySessions++;
-        else if (dataChieu.status === 'off') offSessions++;
-    }
-
-    document.getElementById('stat-work-days').textContent = workSessions;
-    document.getElementById('stat-school-days').textContent = schoolSessions;
-    document.getElementById('stat-holidays').textContent = holidaySessions;
-    document.getElementById('stat-off-days').textContent = offSessions;
-}
-
-// Calculate Weeks partition of the month
-// Return array of objects: { start: Date, end: Date, days: [Date, Date...] }
-// Using robust timestamp arithmetic for timezone and boundary safety
-function getWeeksOfMonth() {
-    const weeks = [];
-    const firstOfMonth = new Date(currentYear, currentMonth, 1);
-    
-    // Find the Monday of the week containing the 1st of the month
-    const firstDayOfWeek = firstOfMonth.getDay(); // 0 is Sunday, 1 is Monday
-    const mondayOffset = firstDayOfWeek === 0 ? -6 : 1 - firstDayOfWeek;
-    
-    // Create currentMonday using timestamp arithmetic (1 day = 86400000 ms)
-    let currentMonday = new Date(firstOfMonth.getTime() + mondayOffset * 24 * 60 * 60 * 1000);
-    const lastOfMonth = new Date(currentYear, currentMonth + 1, 0);
-
-    // Loop through weeks until the Monday is past the last day of the month
-    while (currentMonday <= lastOfMonth) {
-        const weekDays = [];
-        for (let i = 0; i < 7; i++) {
-            const day = new Date(currentMonday.getTime() + i * 24 * 60 * 60 * 1000);
-            weekDays.push(day);
-        }
-        
-        weeks.push({
-            start: weekDays[0],
-            end: weekDays[6],
-            days: weekDays
-        });
-        
-        // Advance to next Monday
-        currentMonday = new Date(currentMonday.getTime() + 7 * 24 * 60 * 60 * 1000);
-    }
-    
-    return weeks;
-}
-
-// Render Weekly Tables
-function renderWeeklyTables() {
-    const container = document.getElementById('weeks-container');
-    container.innerHTML = '';
-    
-    const weeks = getWeeksOfMonth();
-    const today = new Date();
-    const todayStr = formatDateString(today.getFullYear(), today.getMonth(), today.getDate());
-
-    weeks.forEach((week, weekIdx) => {
-        const weekGroup = document.createElement('div');
-        weekGroup.className = 'week-table-group';
-
-        // Week Title: e.g. "TUẦN 2 (08/06 - 14/06)"
-        const weekTitle = document.createElement('div');
-        weekTitle.className = 'week-table-title';
-        const startLabel = formatDateDDMM(week.start);
-        const endLabel = formatDateDDMM(week.end);
-        weekTitle.textContent = `Tuần ${weekIdx + 1}: (${startLabel} - ${endLabel})`;
-        weekGroup.appendChild(weekTitle);
-
-        // Table Wrapper
-        const tableWrapper = document.createElement('div');
-        tableWrapper.className = 'week-table-wrapper';
-
-        // Table
-        const table = document.createElement('table');
-        table.className = 'week-table';
-
-        // Table Head
-        const thead = document.createElement('thead');
-        const trHead = document.createElement('tr');
-
-        // Headers: Tên | Buổi | Thứ 2 (DD/MM) | ...
-        const thName = document.createElement('th');
-        thName.className = 'col-th-name';
-        thName.textContent = 'Họ và Tên';
-        trHead.appendChild(thName);
-
-        const thSession = document.createElement('th');
-        thSession.className = 'col-th-session';
-        thSession.textContent = 'Buổi';
-        trHead.appendChild(thSession);
-
-        week.days.forEach(day => {
-            const thDay = document.createElement('th');
-            thDay.className = 'col-th-day';
-            const dayOfWeek = day.getDay();
-            const dayLabel = WEEKDAY_NAMES[dayOfWeek];
-            const dateLabel = formatDateDDMM(day);
-            thDay.innerHTML = `<div>${dayLabel}</div><div style="font-size: 10px; opacity: 0.7;">${dateLabel}</div>`;
-            
-            // Highlight Saturday & Sunday headers
-            if (dayOfWeek === 6) {
-                thDay.classList.add('weekend-sat-header');
-            } else if (dayOfWeek === 0) {
-                thDay.classList.add('weekend-sun-header');
+        // Render Incidents list on Dashboard side card
+        const dashIncList = document.getElementById('dash-incidents-list');
+        if (dashIncList) {
+            if (state.incidents.length === 0) {
+                dashIncList.innerHTML = `<p class="text-muted text-center">Không có sự cố nào cần xử lý.</p>`;
+            } else {
+                dashIncList.innerHTML = state.incidents.map(inc => `
+                    <div class="mini-floor-row" style="margin-bottom: 8px;">
+                        <div style="flex:1;">
+                            <strong>Phòng ${inc.roomId}:</strong> ${inc.desc}
+                            <div class="text-muted" style="font-size:0.75rem;">Mức độ: ${inc.priority} - ${formatMoney(inc.cost)}</div>
+                        </div>
+                        <button class="btn btn-sm ${inc.status === 'completed' ? 'btn-success' : 'btn-outline'} btn-toggle-inc-dash" data-inc-id="${inc.id}">
+                            ${inc.status === 'completed' ? 'Đã xong' : 'Xử lý'}
+                        </button>
+                    </div>
+                `).join('');
             }
-            
-            trHead.appendChild(thDay);
-        });
-        thead.appendChild(trHead);
-        table.appendChild(thead);
+        }
 
-        // Table Body
-        const tbody = document.createElement('tbody');
+        // Update badges
+        document.getElementById('badge-pending-bills').textContent = pendingInvoices.length;
+        document.getElementById('badge-pending-bills').classList.toggle('hidden', pendingInvoices.length === 0);
 
-        // Row 1: Sáng (includes merged Tên column)
-        const trSang = document.createElement('tr');
-        
-        // Merged User Name Cell
-        const tdUserName = document.createElement('td');
-        tdUserName.rowSpan = 2;
-        tdUserName.className = 'col-user-name';
-        tdUserName.textContent = userName;
-        trSang.appendChild(tdUserName);
-
-        // Session Label (Sáng)
-        const tdSessionSang = document.createElement('td');
-        tdSessionSang.className = 'col-session';
-        tdSessionSang.textContent = 'Sáng';
-        trSang.appendChild(tdSessionSang);
-
-        // Row 2: Chiều
-        const trChieu = document.createElement('tr');
-
-        // Session Label (Chiều)
-        const tdSessionChieu = document.createElement('td');
-        tdSessionChieu.className = 'col-session';
-        tdSessionChieu.textContent = 'Chiều';
-        trChieu.appendChild(tdSessionChieu);
-
-        // Populate cell nodes for Sáng & Chiều
-        week.days.forEach(day => {
-            const dateStr = formatDateString(day.getFullYear(), day.getMonth(), day.getDate());
-            const dayOfWeek = day.getDay();
-            
-            const isOtherMonth = day.getMonth() !== currentMonth;
-            const isToday = dateStr === todayStr;
-
-            // 1. Morning Cell
-            const tdDaySang = createScheduleCell(dateStr, 'sang', dayOfWeek, isOtherMonth, isToday);
-            trSang.appendChild(tdDaySang);
-
-            // 2. Afternoon Cell
-            const tdDayChieu = createScheduleCell(dateStr, 'chieu', dayOfWeek, isOtherMonth, isToday);
-            trChieu.appendChild(tdDayChieu);
-        });
-
-        tbody.appendChild(trSang);
-        tbody.appendChild(trChieu);
-        table.appendChild(tbody);
-        
-        tableWrapper.appendChild(table);
-        weekGroup.appendChild(tableWrapper);
-        container.appendChild(weekGroup);
-    });
-
-    // Update title text
-    const displayMonth = String(currentMonth + 1).padStart(2, '0');
-    document.getElementById('calendar-title').textContent = `BẢNG LỊCH TRÌNH CHI TIẾT - THÁNG ${displayMonth}/${currentYear}`;
-}
-
-// Create an individual schedule cell td element
-function createScheduleCell(dateStr, session, dayOfWeek, isOtherMonth, isToday) {
-    const td = document.createElement('td');
-    const key = `${dateStr}_${session}`;
-    
-    // Other month cells show as empty/disabled to prevent bleed-over edits
-    const cellData = isOtherMonth ? { status: '', notes: '' } : (scheduleData[key] || { status: '', notes: '' });
-
-    // Set classes
-    if (dayOfWeek === 6) td.className = 'cell-sat';
-    else if (dayOfWeek === 0) td.className = 'cell-sun';
-
-    if (isToday) td.classList.add('cell-today');
-    if (isOtherMonth) td.classList.add('cell-other-month');
-
-    // Status classes
-    if (cellData.status) {
-        td.classList.add(`cell-${cellData.status}`);
+        const openIncidents = state.incidents.filter(i => i.status !== 'completed').length;
+        document.getElementById('badge-open-incidents').textContent = openIncidents;
+        document.getElementById('badge-open-incidents').classList.toggle('hidden', openIncidents === 0);
     }
 
-    // Cell Content Wrapper
-    const wrapper = document.createElement('div');
-    wrapper.className = 'cell-content-wrapper';
+    // 2. Render Full 10-Floor Tower Map
+    function renderTowerMap() {
+        const container = document.getElementById('tower-floors-container');
+        if (!container) return;
+        container.innerHTML = '';
 
-    // Status select (only interactive for current month days)
-    if (!isOtherMonth) {
-        const select = document.createElement('select');
-        select.className = 'cell-status-select';
-        
-        const options = [
-            { value: '', label: 'Trống' },
-            { value: 'work', label: 'Đi làm' },
-            { value: 'study', label: 'Đi trường' },
-            { value: 'holiday', label: 'Nghỉ lễ' },
-            { value: 'off', label: 'Nghỉ làm' }
-        ];
+        for (let floor = 10; floor >= 1; floor--) {
+            const floorRooms = state.rooms.filter(r => r.floor === floor);
 
-        options.forEach(opt => {
-            const option = document.createElement('option');
-            option.value = opt.value;
-            option.textContent = opt.label;
-            if (opt.value === cellData.status) {
-                option.selected = true;
+            const floorBlock = document.createElement('div');
+            floorBlock.className = 'floor-block';
+
+            const roomsHTML = floorRooms.map(r => {
+                let statusClass = `status-${r.status}`;
+                let statusLabel = r.status === 'occupied' ? 'Đã Cho Thuê' :
+                                  r.status === 'vacant' ? 'Phòng Trống' :
+                                  r.status === 'cleaning' ? 'Chờ Vệ Sinh' : 'Đang Bảo Trì';
+
+                let tenantInfo = r.tenant ? `
+                    <p>Khách thuê: <strong>${r.tenant.name}</strong></p>
+                    <p>SĐT: ${r.tenant.phone}</p>
+                    <p>Giá thuê: ${formatMoney(r.rentPrice)}</p>
+                ` : `
+                    <p>Giá thuê niêm yết: <strong>${formatMoney(r.rentPrice)}</strong></p>
+                    <p class="text-muted">Chưa có hợp đồng thuê</p>
+                `;
+
+                return `
+                    <div class="room-card-full ${statusClass}" data-room-id="${r.number}">
+                        <div class="room-card-header">
+                            <span class="room-number-badge"><i class="fa-solid fa-door-open"></i> PHÒNG ${r.number}</span>
+                            <span class="room-status-badge ${statusClass}">${statusLabel}</span>
+                        </div>
+                        <div class="room-card-body">
+                            ${tenantInfo}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            floorBlock.innerHTML = `
+                <div class="floor-tag">
+                    <span class="floor-title">TẦNG ${floor}</span>
+                    <span class="floor-sub">2 Căn Hộ</span>
+                </div>
+                <div class="floor-rooms-container">
+                    ${roomsHTML}
+                </div>
+            `;
+
+            container.appendChild(floorBlock);
+        }
+    }
+
+    // 3. Render Batch Utilities Entry Table (Sorted Floor 1 to 10)
+    function renderUtilitiesTable() {
+        const tbody = document.getElementById('utilities-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        // Sort rooms Floor 1 to 10 for convenient reading order
+        const sortedRooms = [...state.rooms].sort((a, b) => {
+            if (a.floor !== b.floor) return a.floor - b.floor;
+            return a.number.localeCompare(b.number);
+        });
+
+        sortedRooms.forEach(room => {
+            const tr = document.createElement('tr');
+            const elecUsage = Math.max(0, room.currElec - room.prevElec);
+            const waterUsage = Math.max(0, room.currWater - room.prevWater);
+            const estElec = elecUsage * state.settings.elecPrice;
+            const estWater = waterUsage * state.settings.waterPrice;
+            const estTotal = estElec + estWater;
+
+            tr.innerHTML = `
+                <td><strong>Phòng ${room.number}</strong></td>
+                <td>${room.tenant ? room.tenant.name : '<span class="text-muted">Phòng trống</span>'}</td>
+                <td><input type="number" class="meter-input util-prev-elec" data-room="${room.number}" value="${room.prevElec}"></td>
+                <td><input type="number" class="meter-input util-curr-elec" data-room="${room.number}" value="${room.currElec}"></td>
+                <td><strong class="text-indigo util-usage-elec">${elecUsage} kWh</strong></td>
+                <td><input type="number" class="meter-input util-prev-water" data-room="${room.number}" value="${room.prevWater}"></td>
+                <td><input type="number" class="meter-input util-curr-water" data-room="${room.number}" value="${room.currWater}"></td>
+                <td><strong class="text-indigo util-usage-water">${waterUsage} m³</strong></td>
+                <td><strong class="text-success util-est-total">${formatMoney(estTotal)}</strong></td>
+            `;
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 4. Render Invoices Grid & Filtering
+    function renderInvoices(filter = 'all', searchQuery = '') {
+        const container = document.getElementById('invoices-grid-container');
+        if (!container) return;
+        container.innerHTML = '';
+
+        let filtered = state.invoices.filter(i => i.month === state.selectedMonth);
+        if (filter === 'pending') filtered = filtered.filter(i => i.status === 'pending');
+        if (filter === 'paid') filtered = filtered.filter(i => i.status === 'paid');
+
+        if (searchQuery.trim() !== '') {
+            const q = searchQuery.toLowerCase();
+            filtered = filtered.filter(i => i.roomId.toLowerCase().includes(q) || i.tenantName.toLowerCase().includes(q));
+        }
+
+        // Count totals
+        const currentMonthInvs = state.invoices.filter(i => i.month === state.selectedMonth);
+        document.getElementById('count-all-invoices').textContent = currentMonthInvs.length;
+        document.getElementById('count-pending-invoices').textContent = currentMonthInvs.filter(i => i.status === 'pending').length;
+        document.getElementById('count-paid-invoices').textContent = currentMonthInvs.filter(i => i.status === 'paid').length;
+
+        if (filtered.length === 0) {
+            container.innerHTML = `
+                <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted);">
+                    <i class="fa-solid fa-file-invoice" style="font-size: 3rem; margin-bottom: 12px;"></i>
+                    <p>Chưa có hóa đơn nào phù hợp với bộ lọc trong tháng ${state.selectedMonth}.</p>
+                    <button class="btn btn-success" style="margin-top: 12px;" id="btn-empty-gen-invoices">
+                        <i class="fa-solid fa-plus"></i> Tạo Hóa Đơn Cho 20 Phòng Ngay
+                    </button>
+                </div>
+            `;
+            return;
+        }
+
+        filtered.forEach(inv => {
+            const card = document.createElement('div');
+            card.className = 'invoice-card';
+
+            const statusBadge = inv.status === 'paid' ? 
+                `<span class="badge badge-count status-occupied"><i class="fa-solid fa-check"></i> ĐÃ THU</span>` :
+                `<span class="badge badge-warning"><i class="fa-solid fa-clock"></i> CHỜ THU</span>`;
+
+            card.innerHTML = `
+                <div>
+                    <div class="inv-card-header">
+                        <span class="inv-room-num">PHÒNG ${inv.roomId}</span>
+                        ${statusBadge}
+                    </div>
+                    <div class="inv-details">
+                        <p>Khách hàng: <strong>${inv.tenantName}</strong></p>
+                        <p>Kỳ thu: <strong>${inv.month}</strong></p>
+                        <p>Tiền nhà: <span>${formatMoney(inv.rentPrice)}</span></p>
+                        <p>Tiền điện (${inv.elecUsage} kWh): <span>${formatMoney(inv.elecAmount)}</span></p>
+                        <p>Tiền nước (${inv.waterUsage} m³): <span>${formatMoney(inv.waterAmount)}</span></p>
+                        <p>Dịch vụ khác: <span>${formatMoney(inv.otherServicesAmount)}</span></p>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="inv-total-row">
+                        <span>Tổng Cộng:</span>
+                        <strong class="text-success price-lg">${formatMoney(inv.totalAmount)}</strong>
+                    </div>
+
+                    <div class="inv-card-actions">
+                        <button class="btn btn-sm btn-outline btn-view-inv" data-inv-id="${inv.id}">
+                            <i class="fa-solid fa-eye"></i> Xem & QR
+                        </button>
+                        <button class="btn btn-sm btn-outline btn-copy-zalo-card" data-inv-id="${inv.id}">
+                            <i class="fa-solid fa-comment-sms"></i> Copy Zalo
+                        </button>
+                        ${inv.status === 'pending' ? `
+                            <button class="btn btn-sm btn-success btn-mark-paid" data-inv-id="${inv.id}">
+                                <i class="fa-solid fa-check"></i> Đã Thu
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // 5. Render Incidents Table
+    function renderIncidents() {
+        const tbody = document.getElementById('incidents-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (state.incidents.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">Chưa có sự cố bảo trì nào.</td></tr>`;
+            return;
+        }
+
+        state.incidents.forEach(inc => {
+            const tr = document.createElement('tr');
+            const prioBadge = inc.priority === 'Urgent' ? `<span class="badge badge-danger">🔴 Khẩn cấp</span>` :
+                              inc.priority === 'Normal' ? `<span class="badge badge-warning">🟡 Bình thường</span>` :
+                              `<span class="badge badge-count">🔵 Thấp</span>`;
+
+            const statusBtn = inc.status === 'completed' ?
+                `<button class="btn btn-sm btn-success btn-toggle-inc" data-inc-id="${inc.id}">Hoàn thành</button>` :
+                `<button class="btn btn-sm btn-outline btn-toggle-inc" data-inc-id="${inc.id}">Đang xử lý</button>`;
+
+            tr.innerHTML = `
+                <td>${inc.date}</td>
+                <td><strong>Phòng ${inc.roomId}</strong></td>
+                <td>${prioBadge}</td>
+                <td>${inc.desc}</td>
+                <td class="text-rose font-weight-bold">${formatMoney(inc.cost)}</td>
+                <td>${inc.status === 'completed' ? '<span class="text-success"><i class="fa-solid fa-circle-check"></i> Đã sửa xong</span>' : '<span class="text-amber"><i class="fa-solid fa-clock"></i> Chờ xử lý</span>'}</td>
+                <td>
+                    ${statusBtn}
+                    <button class="btn btn-sm btn-danger btn-del-inc" data-inc-id="${inc.id}"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 6. Render Financial Reports
+    function renderReports() {
+        const tbody = document.getElementById('report-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        const currentInvs = state.invoices.filter(i => i.month === state.selectedMonth);
+
+        let totalRev = 0;
+        let actualRev = 0;
+
+        currentInvs.forEach(inv => {
+            totalRev += inv.totalAmount;
+            if (inv.status === 'paid') actualRev += inv.totalAmount;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>Phòng ${inv.roomId}</strong></td>
+                <td>${inv.tenantName}</td>
+                <td>${formatMoney(inv.rentPrice)}</td>
+                <td>${formatMoney(inv.elecAmount)}</td>
+                <td>${formatMoney(inv.waterAmount)}</td>
+                <td>${formatMoney(inv.otherServicesAmount)}</td>
+                <td><strong class="text-success">${formatMoney(inv.totalAmount)}</strong></td>
+                <td>${inv.status === 'paid' ? '<span class="badge status-occupied">Đã Thu</span>' : '<span class="badge badge-warning">Chờ Thu</span>'}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        const totalExp = state.incidents.reduce((sum, inc) => sum + (inc.cost || 0), 0);
+        const netProfit = actualRev - totalExp;
+
+        document.getElementById('report-total-rev').textContent = formatMoney(totalRev);
+        document.getElementById('report-actual-rev').textContent = formatMoney(actualRev);
+        document.getElementById('report-total-exp').textContent = formatMoney(totalExp);
+        document.getElementById('report-net-profit').textContent = formatMoney(netProfit);
+    }
+
+    // 7. Render Settings Form
+    function renderSettings() {
+        document.getElementById('set-elec-price').value = state.settings.elecPrice;
+        document.getElementById('set-water-price').value = state.settings.waterPrice;
+        document.getElementById('set-net-price').value = state.settings.netPrice;
+        document.getElementById('set-service-price').value = state.settings.servicePrice;
+        document.getElementById('set-motorbike-price').value = state.settings.motorbikePrice;
+        document.getElementById('set-car-price').value = state.settings.carPrice;
+
+        document.getElementById('set-bank-name').value = state.settings.bankName;
+        document.getElementById('set-bank-acc').value = state.settings.bankAcc;
+        document.getElementById('set-bank-owner').value = state.settings.bankOwner;
+    }
+
+    // Populate Month Dropdown Selectors
+    function populateMonthSelectors() {
+        const select = document.getElementById('current-month-select');
+        if (!select) return;
+        select.innerHTML = '';
+
+        const months = [];
+        for (let i = -3; i <= 3; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+            const mStr = `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+            months.push(mStr);
+        }
+
+        months.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = `Tháng ${m}`;
+            if (m === state.selectedMonth) opt.selected = true;
+            select.appendChild(opt);
+        });
+    }
+
+    // Overall Render Trigger
+    function renderAll() {
+        renderDashboard();
+        renderTowerMap();
+        renderUtilitiesTable();
+        renderInvoices();
+        renderIncidents();
+        renderReports();
+        renderSettings();
+    }
+
+    // ACTION HANDLERS & MODALS
+
+    // Open Room Detail Modal
+    function openRoomModal(roomId) {
+        const room = state.rooms.find(r => r.number === roomId);
+        if (!room) return;
+
+        document.getElementById('modal-room-title').innerHTML = `<i class="fa-solid fa-door-open"></i> Chi Tiết Căn Hộ ${room.number} (Tầng ${room.floor})`;
+        document.getElementById('drawer-room-num').textContent = `Phòng ${room.number} (Tầng ${room.floor})`;
+        document.getElementById('drawer-room-status').textContent = room.status === 'occupied' ? 'Đã Cho Thuê' : 
+                                                                     room.status === 'vacant' ? 'Phòng Trống' : 
+                                                                     room.status === 'cleaning' ? 'Chờ Vệ Sinh' : 'Đang Bảo Trì';
+        document.getElementById('drawer-room-price').textContent = formatMoney(room.rentPrice);
+
+        if (room.tenant) {
+            document.getElementById('drawer-tenant-name').textContent = room.tenant.name;
+            document.getElementById('drawer-tenant-phone').textContent = room.tenant.phone;
+            document.getElementById('drawer-tenant-id').textContent = room.tenant.idCard || 'N/A';
+            document.getElementById('drawer-start-date').textContent = room.tenant.startDate || 'N/A';
+            document.getElementById('drawer-deposit').textContent = formatMoney(room.tenant.deposit);
+
+            const servicesHTML = room.tenant.services.map(s => {
+                let label = s === 'net' ? 'Internet WiFi' : s === 'sec' ? 'Phí An Ninh/Thang Máy' : s === 'moto' ? 'Gửi Xe Máy' : 'Gửi Ô Tô';
+                return `<span class="tag"><i class="fa-solid fa-check text-success"></i> ${label}</span>`;
+            }).join('');
+            document.getElementById('drawer-registered-services').innerHTML = servicesHTML;
+        } else {
+            document.getElementById('drawer-tenant-name').textContent = 'Chưa có khách thuê';
+            document.getElementById('drawer-tenant-phone').textContent = '---';
+            document.getElementById('drawer-tenant-id').textContent = '---';
+            document.getElementById('drawer-start-date').textContent = '---';
+            document.getElementById('drawer-deposit').textContent = '0 đ';
+            document.getElementById('drawer-registered-services').innerHTML = '<span class="text-muted">Không có dịch vụ</span>';
+        }
+
+        // Fill Checkin Form with room data
+        document.getElementById('checkin-room-id').value = room.number;
+        if (room.tenant) {
+            document.getElementById('checkin-tenant-name').value = room.tenant.name;
+            document.getElementById('checkin-tenant-phone').value = room.tenant.phone;
+            document.getElementById('checkin-tenant-id').value = room.tenant.idCard || '';
+            document.getElementById('checkin-rent-price').value = room.rentPrice;
+            document.getElementById('checkin-start-date').value = room.tenant.startDate || '';
+            document.getElementById('checkin-deposit').value = room.tenant.deposit;
+        } else {
+            document.getElementById('checkin-tenant-name').value = '';
+            document.getElementById('checkin-tenant-phone').value = '';
+            document.getElementById('checkin-tenant-id').value = '';
+            document.getElementById('checkin-rent-price').value = room.rentPrice;
+            document.getElementById('checkin-start-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('checkin-deposit').value = room.rentPrice;
+        }
+        document.getElementById('checkin-init-elec').value = room.prevElec;
+        document.getElementById('checkin-init-water').value = room.prevWater;
+
+        // Render Invoice History for this room
+        const roomInvs = state.invoices.filter(i => i.roomId === room.number);
+        const histTbody = document.getElementById('drawer-invoice-history-tbody');
+        if (histTbody) {
+            if (roomInvs.length === 0) {
+                histTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Chưa có lịch sử hóa đơn.</td></tr>`;
+            } else {
+                histTbody.innerHTML = roomInvs.map(i => `
+                    <tr>
+                        <td>Tháng ${i.month}</td>
+                        <td><strong>${formatMoney(i.totalAmount)}</strong></td>
+                        <td>${i.status === 'paid' ? '<span class="text-success">Đã thu</span>' : '<span class="text-amber">Chờ thu</span>'}</td>
+                        <td>${i.paidDate || '---'}</td>
+                    </tr>
+                `).join('');
             }
-            select.appendChild(option);
+        }
+
+        // Show modal backdrop
+        document.getElementById('modal-room-detail').classList.add('active');
+    }
+
+    // Open Invoice & VietQR Preview Modal
+    function openInvoiceModal(invId) {
+        const inv = state.invoices.find(i => i.id === invId);
+        if (!inv) return;
+
+        document.getElementById('inv-modal-number').textContent = `HÓA ĐƠN #${inv.id}`;
+        document.getElementById('inv-modal-date').textContent = `Ngày lập: ${inv.createdDate}`;
+        document.getElementById('inv-modal-room').textContent = `Phòng ${inv.roomId}`;
+        document.getElementById('inv-modal-tenant').textContent = inv.tenantName;
+        document.getElementById('inv-modal-period').textContent = `Tháng ${inv.month}`;
+
+        const tbody = document.getElementById('inv-modal-table-body');
+        tbody.innerHTML = `
+            <tr>
+                <td>Tiền thuê căn hộ</td>
+                <td>1 Tháng</td>
+                <td>${formatMoney(inv.rentPrice)}</td>
+                <td class="text-right">${formatMoney(inv.rentPrice)}</td>
+            </tr>
+            <tr>
+                <td>Chỉ số Điện tiêu thụ</td>
+                <td>${inv.elecUsage} kWh</td>
+                <td>${formatMoney(state.settings.elecPrice)}/kWh</td>
+                <td class="text-right">${formatMoney(inv.elecAmount)}</td>
+            </tr>
+            <tr>
+                <td>Chỉ số Nước tiêu thụ</td>
+                <td>${inv.waterUsage} m³</td>
+                <td>${formatMoney(state.settings.waterPrice)}/m³</td>
+                <td class="text-right">${formatMoney(inv.waterAmount)}</td>
+            </tr>
+            <tr>
+                <td>Phí Internet, An ninh & Xe</td>
+                <td>Gói Dịch Vụ</td>
+                <td>---</td>
+                <td class="text-right">${formatMoney(inv.otherServicesAmount)}</td>
+            </tr>
+        `;
+
+        document.getElementById('inv-modal-grand-total').textContent = formatMoney(inv.totalAmount);
+
+        // Generate VietQR Image Link
+        // VietQR API format: https://img.vietqr.io/image/<BANK_ID>-<ACCOUNT_NO>-compact2.png?amount=<AMOUNT>&addInfo=<MEMO>&accountName=<NAME>
+        const memo = `P${inv.roomId} THANG${inv.month.replace('/', '')}`;
+        const qrUrl = `https://img.vietqr.io/image/${state.settings.bankName}-${state.settings.bankAcc}-compact2.png?amount=${inv.totalAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(state.settings.bankOwner)}`;
+        
+        document.getElementById('inv-modal-qr-img').src = qrUrl;
+        document.getElementById('inv-bank-name').textContent = state.settings.bankName;
+        document.getElementById('inv-bank-acc').textContent = state.settings.bankAcc;
+        document.getElementById('inv-bank-owner').textContent = state.settings.bankOwner;
+        document.getElementById('inv-bank-memo').textContent = memo;
+
+        // Store invId on modal for quick actions
+        document.getElementById('modal-invoice-view').dataset.invId = inv.id;
+
+        document.getElementById('modal-invoice-view').classList.add('active');
+    }
+
+    // Generate and Copy Zalo Message
+    function copyZaloNotice(invId) {
+        const inv = state.invoices.find(i => i.id === invId);
+        if (!inv) return;
+
+        const memo = `P${inv.roomId} THANG${inv.month.replace('/', '')}`;
+
+        const msg = `[LUXAPART TOWER] THÔNG BÁO TIỀN NHÀ THÁNG ${inv.month}
+----------------------------------
+Kính gửi Quý khách: ${inv.tenantName} (Phòng ${inv.roomId})
+
+Chi tiết các khoản phí tháng ${inv.month}:
+• Tiền thuê phòng: ${formatMoney(inv.rentPrice)}
+• Tiền điện (${inv.elecUsage} kWh x ${formatMoney(state.settings.elecPrice)}): ${formatMoney(inv.elecAmount)}
+• Tiền nước (${inv.waterUsage} m³ x ${formatMoney(state.settings.waterPrice)}): ${formatMoney(inv.waterAmount)}
+• Phí Dịch vụ & Internet: ${formatMoney(inv.otherServicesAmount)}
+----------------------------------
+=> TỔNG CỘNG THANH TOÁN: ${formatMoney(inv.totalAmount)}
+
+THÔNG TIN CHUYỂN KHOẢN:
+• Ngân hàng: ${state.settings.bankName}
+• Số tài khoản: ${state.settings.bankAcc}
+• Chủ tài khoản: ${state.settings.bankOwner}
+• Nội dung chuyển khoản: ${memo}
+
+Xin chân thành cảm ơn Quý khách!`;
+
+        navigator.clipboard.writeText(msg).then(() => {
+            showToast(`Đã sao chép tin nhắn Zalo cho Phòng ${inv.roomId}!`, 'success');
+        }).catch(err => {
+            console.error('Failed to copy', err);
+            showToast('Không thể tự động sao chép. Vui lòng thử lại.', 'error');
+        });
+    }
+
+    // Auto Generate Monthly Invoices for all occupied rooms
+    function generateMonthlyInvoices() {
+        const occupiedRooms = state.rooms.filter(r => r.status === 'occupied');
+        if (occupiedRooms.length === 0) {
+            showToast('Không có phòng nào đang ở trạng thái Cho thuê để lập hóa đơn.', 'warning');
+            return;
+        }
+
+        let newCount = 0;
+        occupiedRooms.forEach(room => {
+            const invId = `INV-${room.number}-${state.selectedMonth.replace('/', '')}`;
+            let existing = state.invoices.find(i => i.id === invId);
+
+            const elecUsage = Math.max(0, room.currElec - room.prevElec);
+            const waterUsage = Math.max(0, room.currWater - room.prevWater);
+            const elecAmount = elecUsage * state.settings.elecPrice;
+            const waterAmount = waterUsage * state.settings.waterPrice;
+            
+            const netAmount = (room.tenant && room.tenant.services.includes('net')) ? state.settings.netPrice : 0;
+            const secAmount = (room.tenant && room.tenant.services.includes('sec')) ? state.settings.servicePrice : 0;
+            const motoAmount = (room.tenant && room.tenant.services.includes('moto')) ? state.settings.motorbikePrice : 0;
+            const carAmount = (room.tenant && room.tenant.services.includes('car')) ? state.settings.carPrice : 0;
+            const otherAmount = netAmount + secAmount + motoAmount + carAmount;
+
+            const total = room.rentPrice + elecAmount + waterAmount + otherAmount;
+
+            if (!existing) {
+                state.invoices.push({
+                    id: invId,
+                    roomId: room.number,
+                    tenantName: room.tenant ? room.tenant.name : 'Khách',
+                    month: state.selectedMonth,
+                    createdDate: new Date().toLocaleDateString('vi-VN'),
+                    rentPrice: room.rentPrice,
+                    elecUsage: elecUsage,
+                    elecAmount: elecAmount,
+                    waterUsage: waterUsage,
+                    waterAmount: waterAmount,
+                    otherServicesAmount: otherAmount,
+                    totalAmount: total,
+                    status: 'pending',
+                    paidDate: null
+                });
+                newCount++;
+            }
         });
 
-        select.addEventListener('change', (e) => {
-            const newStatus = e.target.value;
+        saveState();
+        renderAll();
+        showToast(`Đã tự động khởi tạo/cập nhật hóa đơn tháng ${state.selectedMonth} cho ${occupiedRooms.length} phòng!`, 'success');
+    }
+
+    // EVENT LISTENERS BINDING
+    function bindEvents() {
+        // Sidebar Navigation SPA view toggling
+        document.querySelectorAll('.menu-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+                document.querySelectorAll('.content-view').forEach(v => v.classList.remove('active'));
+
+                item.classList.add('active');
+                const targetId = item.dataset.target;
+                const targetView = document.getElementById(targetId);
+                if (targetView) targetView.classList.add('active');
+            });
+        });
+
+        // Theme Switcher
+        document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+            const isDark = document.body.classList.contains('dark-theme');
+            if (isDark) {
+                document.body.classList.remove('dark-theme');
+                document.body.classList.add('light-theme');
+                document.getElementById('theme-text').textContent = 'Giao diện Sáng';
+                state.theme = 'light';
+            } else {
+                document.body.classList.remove('light-theme');
+                document.body.classList.add('dark-theme');
+                document.getElementById('theme-text').textContent = 'Giao diện Tối';
+                state.theme = 'dark';
+            }
+            saveState();
+        });
+
+        // Month Selection
+        document.getElementById('current-month-select').addEventListener('change', (e) => {
+            state.selectedMonth = e.target.value;
+            saveState();
+            renderAll();
+            showToast(`Đã đổi kỳ xem dữ liệu sang Tháng ${state.selectedMonth}`, 'info');
+        });
+
+        // Click Room Card on Tower Map or Mini Tower
+        document.addEventListener('click', (e) => {
+            const roomCard = e.target.closest('[data-room-id]');
+            if (roomCard && !e.target.closest('button')) {
+                const roomId = roomCard.dataset.roomId;
+                openRoomModal(roomId);
+            }
+        });
+
+        // Tab buttons in Room Drawer Modal
+        document.querySelectorAll('.room-drawer-tabs .tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.room-drawer-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('#modal-room-detail .tab-content').forEach(c => c.classList.remove('active'));
+
+                btn.classList.add('active');
+                const tabId = btn.dataset.tab;
+                document.getElementById(tabId).classList.add('active');
+            });
+        });
+
+        // Modal Close Buttons
+        document.querySelectorAll('.modal-close, [data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active'));
+            });
+        });
+
+        // Checkin Form Submit
+        document.getElementById('form-checkin').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const roomId = document.getElementById('checkin-room-id').value;
+            const room = state.rooms.find(r => r.number === roomId);
+            if (!room) return;
+
+            const name = document.getElementById('checkin-tenant-name').value.trim();
+            const phone = document.getElementById('checkin-tenant-phone').value.trim();
+            const idCard = document.getElementById('checkin-tenant-id').value.trim();
+            const rentPrice = parseFloat(document.getElementById('checkin-rent-price').value) || room.rentPrice;
+            const startDate = document.getElementById('checkin-start-date').value;
+            const deposit = parseFloat(document.getElementById('checkin-deposit').value) || rentPrice;
+
+            const services = [];
+            if (document.getElementById('checkin-service-net').checked) services.push('net');
+            if (document.getElementById('checkin-service-sec').checked) services.push('sec');
+            if (document.getElementById('checkin-service-moto').checked) services.push('moto');
+            if (document.getElementById('checkin-service-car').checked) services.push('car');
+
+            room.status = 'occupied';
+            room.rentPrice = rentPrice;
+            room.tenant = {
+                name, phone, idCard, startDate, deposit, services
+            };
+
+            const initElec = parseInt(document.getElementById('checkin-init-elec').value) || 0;
+            const initWater = parseInt(document.getElementById('checkin-init-water').value) || 0;
+            room.prevElec = initElec;
+            room.currElec = initElec;
+            room.prevWater = initWater;
+            room.currWater = initWater;
+
+            saveState();
+            renderAll();
+            document.getElementById('modal-room-detail').classList.remove('active');
+            showToast(`Đã làm hợp đồng nhận phòng thành công cho Phòng ${roomId}!`, 'success');
+        });
+
+        // Room Checkout / Liquidation
+        document.getElementById('btn-drawer-checkout').addEventListener('click', () => {
+            const roomId = document.getElementById('checkin-room-id').value;
+            const room = state.rooms.find(r => r.number === roomId);
+            if (!room || !room.tenant) return;
+
+            if (confirm(`Bạn có chắc chắn muốn làm thủ tục trả phòng cho Phòng ${roomId} (Khách: ${room.tenant.name})?`)) {
+                room.status = 'cleaning';
+                room.tenant = null;
+                saveState();
+                renderAll();
+                document.getElementById('modal-room-detail').classList.remove('active');
+                showToast(`Phòng ${roomId} đã làm thủ tục trả phòng & chuyển sang trạng thái Chờ Vệ Sinh!`, 'info');
+            }
+        });
+
+        // Quick Invoice from Drawer
+        document.getElementById('btn-drawer-quick-invoice').addEventListener('click', () => {
+            const roomId = document.getElementById('checkin-room-id').value;
+            document.getElementById('modal-room-detail').classList.remove('active');
             
-            // Clean classes
-            td.className = '';
-            if (dayOfWeek === 6) td.className = 'cell-sat';
-            else if (dayOfWeek === 0) td.className = 'cell-sun';
-            if (isToday) td.classList.add('cell-today');
-            
-            if (newStatus) {
-                td.classList.add(`cell-${newStatus}`);
+            let inv = state.invoices.find(i => i.roomId === roomId && i.month === state.selectedMonth);
+            if (!inv) {
+                generateMonthlyInvoices();
+                inv = state.invoices.find(i => i.roomId === roomId && i.month === state.selectedMonth);
+            }
+            if (inv) openInvoiceModal(inv.id);
+        });
+
+        // Batch Utilities inputs realtime usage calculation
+        document.getElementById('utilities-tbody').addEventListener('input', (e) => {
+            if (e.target.classList.contains('meter-input')) {
+                const roomId = e.target.dataset.room;
+                const tr = e.target.closest('tr');
+                const room = state.rooms.find(r => r.number === roomId);
+                if (!room || !tr) return;
+
+                const pElec = parseInt(tr.querySelector('.util-prev-elec').value) || 0;
+                const cElec = parseInt(tr.querySelector('.util-curr-elec').value) || 0;
+                const pWater = parseInt(tr.querySelector('.util-prev-water').value) || 0;
+                const cWater = parseInt(tr.querySelector('.util-curr-water').value) || 0;
+
+                const uElec = Math.max(0, cElec - pElec);
+                const uWater = Math.max(0, cWater - pWater);
+
+                tr.querySelector('.util-usage-elec').textContent = `${uElec} kWh`;
+                tr.querySelector('.util-usage-water').textContent = `${uWater} m³`;
+
+                const estTotal = (uElec * state.settings.elecPrice) + (uWater * state.settings.waterPrice);
+                tr.querySelector('.util-est-total').textContent = formatMoney(estTotal);
+            }
+        });
+
+        // Save All Utilities Button
+        document.getElementById('btn-save-all-utilities').addEventListener('click', () => {
+            const rows = document.querySelectorAll('#utilities-tbody tr');
+            rows.forEach(tr => {
+                const prevElecEl = tr.querySelector('.util-prev-elec');
+                if (!prevElecEl) return;
+                const roomId = prevElecEl.dataset.room;
+                const room = state.rooms.find(r => r.number === roomId);
+                if (room) {
+                    room.prevElec = parseInt(tr.querySelector('.util-prev-elec').value) || 0;
+                    room.currElec = parseInt(tr.querySelector('.util-curr-elec').value) || 0;
+                    room.prevWater = parseInt(tr.querySelector('.util-prev-water').value) || 0;
+                    room.currWater = parseInt(tr.querySelector('.util-curr-water').value) || 0;
+                }
+            });
+
+            saveState();
+            renderAll();
+            showToast('Đã lưu tất cả chỉ số điện nước cho 20 phòng thành công!', 'success');
+        });
+
+        // Sync previous month meters button
+        document.getElementById('btn-copy-prev-meters').addEventListener('click', () => {
+            state.rooms.forEach(r => {
+                r.prevElec = r.currElec;
+                r.prevWater = r.currWater;
+            });
+            saveState();
+            renderUtilitiesTable();
+            showToast('Đã chuyển chỉ số mới tháng trước làm chỉ số cũ tháng này!', 'info');
+        });
+
+        // Invoice Actions in Grid & Modals
+        document.addEventListener('click', (e) => {
+            // View & QR
+            const viewBtn = e.target.closest('.btn-view-inv');
+            if (viewBtn) {
+                openInvoiceModal(viewBtn.dataset.invId);
             }
 
-            // Save to state
-            if (!scheduleData[key]) {
-                scheduleData[key] = { status: '', notes: '' };
+            // Copy Zalo from Card
+            const zaloBtn = e.target.closest('.btn-copy-zalo-card');
+            if (zaloBtn) {
+                copyZaloNotice(zaloBtn.dataset.invId);
             }
-            scheduleData[key].status = newStatus;
-            
-            saveData();
-            updateStats();
+
+            // Mark Paid
+            const paidBtn = e.target.closest('.btn-mark-paid');
+            if (paidBtn) {
+                const invId = paidBtn.dataset.invId;
+                const inv = state.invoices.find(i => i.id === invId);
+                if (inv) {
+                    inv.status = 'paid';
+                    inv.paidDate = new Date().toLocaleDateString('vi-VN');
+                    saveState();
+                    renderAll();
+                    showToast(`Đã xác nhận thanh toán cho Hóa đơn #${invId}!`, 'success');
+                }
+            }
         });
 
-        wrapper.appendChild(select);
-    } else {
-        // Read only label for other month
-        if (cellData.status) {
-            const labelSpan = document.createElement('span');
-            labelSpan.style.fontSize = '8.5px';
-            labelSpan.style.opacity = '0.6';
-            labelSpan.style.fontWeight = 'bold';
-            labelSpan.style.textAlign = 'right';
-            labelSpan.textContent = STATUS_LABELS[cellData.status].toUpperCase();
-            wrapper.appendChild(labelSpan);
-        }
-    }
-
-    // Textarea for schedule details
-    const textarea = document.createElement('textarea');
-    textarea.className = 'cell-textarea';
-    textarea.value = cellData.notes || '';
-    textarea.placeholder = isOtherMonth ? '' : 'Ghi chú...';
-    
-    if (isOtherMonth) {
-        textarea.disabled = true;
-    }
-
-    // Auto save logic with debounce
-    const debouncedSave = debounce((val) => {
-        if (!scheduleData[key]) {
-            scheduleData[key] = { status: '', notes: '' };
-        }
-        scheduleData[key].notes = val;
-        saveData();
-    }, 300);
-
-    textarea.addEventListener('input', (e) => {
-        debouncedSave(e.target.value);
-    });
-
-    textarea.addEventListener('blur', (e) => {
-        if (!scheduleData[key]) {
-            scheduleData[key] = { status: '', notes: '' };
-        }
-        scheduleData[key].notes = e.target.value;
-        saveData();
-    });
-
-    wrapper.appendChild(textarea);
-    td.appendChild(wrapper);
-
-    return td;
-}
-
-// Clear Current Month Schedule
-function clearCurrentMonthSchedule() {
-    const displayMonth = String(currentMonth + 1).padStart(2, '0');
-    if (confirm(`Bạn có chắc chắn muốn xóa sạch toàn bộ lịch trình Tháng ${displayMonth}/${currentYear}?`)) {
-        const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-        
-        for (let day = 1; day <= daysInMonth; day++) {
-            const dateStr = formatDateString(currentYear, currentMonth, day);
-            delete scheduleData[`${dateStr}_sang`];
-            delete scheduleData[`${dateStr}_chieu`];
-        }
-        
-        saveData();
-        renderWeeklyTables();
-        updateStats();
-    }
-}
-
-// Sync name to columns
-function handleNameSync(newName) {
-    userName = newName || "Trần Quang Nguyên";
-    saveData();
-    
-    // Quick DOM update for all user-name cells without full re-render
-    const nameCells = document.querySelectorAll('.col-user-name');
-    nameCells.forEach(cell => {
-        cell.textContent = userName;
-    });
-}
-
-// Export to CSV matching the Excel screenshot layout exactly
-function exportToCSV() {
-    const displayMonth = String(currentMonth + 1).padStart(2, '0');
-    const weeks = getWeeksOfMonth();
-    
-    let csvContent = "";
-    
-    // Loop week by week to generate layout identical to screenshot
-    weeks.forEach((week, weekIdx) => {
-        // Week Title Row (e.g. "tuần 1:")
-        const weekLabelRow = [`tuần ${weekIdx + 1}:`, "", "", "", "", "", "", "", ""];
-        csvContent += weekLabelRow.map(val => `"${val}"`).join(",") + "\r\n";
-        
-        // Header Row: Blank, Tên, Thứ 2 (date), Thứ 3 (date)...
-        const headerRow = ["", "Tên"];
-        week.days.forEach(day => {
-            const dayOfWeek = day.getDay();
-            const dayLabel = WEEKDAY_NAMES[dayOfWeek];
-            const dateLabel = formatDateDDMM(day);
-            headerRow.push(`${dayLabel} (${dateLabel})`);
+        // Copy Zalo from Modal
+        document.getElementById('btn-copy-zalo-msg').addEventListener('click', () => {
+            const invId = document.getElementById('modal-invoice-view').dataset.invId;
+            if (invId) copyZaloNotice(invId);
         });
-        csvContent += headerRow.map(val => `"${val}"`).join(",") + "\r\n";
-        
-        // Morning Row (Sáng)
-        const rowSang = ["", userName];
-        week.days.forEach(day => {
-            const dateStr = formatDateString(day.getFullYear(), day.getMonth(), day.getDate());
-            const val = day.getMonth() === currentMonth ? (scheduleData[`${dateStr}_sang`] || { status: '', notes: '' }) : { status: '', notes: '' };
-            const statusLabel = STATUS_LABELS[val.status] || '';
-            const cellValue = val.notes ? `${statusLabel ? `${statusLabel}: ` : ''}${val.notes}` : statusLabel;
-            rowSang.push(cellValue.replace(/\n/g, ' ').replace(/"/g, '""'));
+
+        // Mark Paid from Modal
+        document.getElementById('btn-mark-paid-modal').addEventListener('click', () => {
+            const invId = document.getElementById('modal-invoice-view').dataset.invId;
+            const inv = state.invoices.find(i => i.id === invId);
+            if (inv) {
+                inv.status = 'paid';
+                inv.paidDate = new Date().toLocaleDateString('vi-VN');
+                saveState();
+                renderAll();
+                document.getElementById('modal-invoice-view').classList.remove('active');
+                showToast(`Đã xác nhận thanh toán cho Hóa đơn #${invId}!`, 'success');
+            }
         });
-        csvContent += rowSang.map(val => `"${val}"`).join(",") + "\r\n";
-        
-        // Afternoon Row (Chiều)
-        // Column B (Tên) is left blank to represent the merged cell (B18-B19 merged)
-        const rowChieu = ["", ""];
-        week.days.forEach(day => {
-            const dateStr = formatDateString(day.getFullYear(), day.getMonth(), day.getDate());
-            const val = day.getMonth() === currentMonth ? (scheduleData[`${dateStr}_chieu`] || { status: '', notes: '' }) : { status: '', notes: '' };
-            const statusLabel = STATUS_LABELS[val.status] || '';
-            const cellValue = val.notes ? `${statusLabel ? `${statusLabel}: ` : ''}${val.notes}` : statusLabel;
-            rowChieu.push(cellValue.replace(/\n/g, ' ').replace(/"/g, '""'));
+
+        // Print Invoice
+        document.getElementById('btn-print-invoice').addEventListener('click', () => {
+            window.print();
         });
-        csvContent += rowChieu.map(val => `"${val}"`).join(",") + "\r\n";
-        
-        // Separating blank row
-        csvContent += `"", "", "", "", "", "", "", "", ""\r\n`;
-    });
-    
-    // Add BOM for UTF-8 Vietnamese loading in Excel
-    const BOM = "\uFEFF";
-    const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    
-    if (link.download !== undefined) {
-        const url = URL.createObjectURL(blob);
-        link.setAttribute("href", url);
-        link.setAttribute("download", `chuanhoaAI_Lich_Hoc_Tuan_${displayMonth}_${currentYear}.csv`);
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+
+        // Generate All Invoices Buttons
+        document.getElementById('btn-generate-all-bills').addEventListener('click', generateMonthlyInvoices);
+        document.getElementById('btn-generate-invoices-view').addEventListener('click', generateMonthlyInvoices);
+        document.addEventListener('click', (e) => {
+            if (e.target.id === 'btn-empty-gen-invoices') generateMonthlyInvoices();
+        });
+
+        // Invoice Filter Buttons
+        document.querySelectorAll('.invoices-filter-bar .filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.invoices-filter-bar .filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const searchQ = document.getElementById('search-invoice-input').value;
+                renderInvoices(btn.dataset.filter, searchQ);
+            });
+        });
+
+        // Invoice Search Input
+        document.getElementById('search-invoice-input').addEventListener('input', (e) => {
+            const activeFilter = document.querySelector('.invoices-filter-bar .filter-btn.active').dataset.filter;
+            renderInvoices(activeFilter, e.target.value);
+        });
+
+        // Incident Desk Actions
+        document.getElementById('btn-open-incident-modal').addEventListener('click', () => {
+            const select = document.getElementById('inc-room-select');
+            select.innerHTML = '<option value="Building">🏢 Tòa nhà chung (Khu vực công cộng)</option>';
+            state.rooms.forEach(r => {
+                select.innerHTML += `<option value="${r.number}">Phòng ${r.number} (Tầng ${r.floor})</option>`;
+            });
+            document.getElementById('modal-add-incident').classList.add('active');
+        });
+
+        document.getElementById('btn-dash-add-incident').addEventListener('click', () => {
+            document.getElementById('btn-open-incident-modal').click();
+        });
+
+        document.getElementById('form-add-incident').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const roomId = document.getElementById('inc-room-select').value;
+            const priority = document.getElementById('inc-priority').value;
+            const desc = document.getElementById('inc-desc').value.trim();
+            const cost = parseFloat(document.getElementById('inc-cost').value) || 0;
+
+            state.incidents.unshift({
+                id: `INC-${Math.floor(100 + Math.random() * 900)}`,
+                date: new Date().toLocaleDateString('vi-VN'),
+                roomId: roomId,
+                priority: priority,
+                desc: desc,
+                cost: cost,
+                status: 'pending'
+            });
+
+            saveState();
+            renderAll();
+            document.getElementById('modal-add-incident').classList.remove('active');
+            showToast('Đã thêm sự cố sửa chữa mới thành công!', 'success');
+        });
+
+        // Toggle incident completed
+        document.addEventListener('click', (e) => {
+            const incBtn = e.target.closest('.btn-toggle-inc, .btn-toggle-inc-dash');
+            if (incBtn) {
+                const incId = incBtn.dataset.incId;
+                const inc = state.incidents.find(i => i.id === incId);
+                if (inc) {
+                    inc.status = inc.status === 'completed' ? 'pending' : 'completed';
+                    saveState();
+                    renderAll();
+                    showToast(`Cập nhật trạng thái sự cố #${incId}`, 'info');
+                }
+            }
+
+            const delIncBtn = e.target.closest('.btn-del-inc');
+            if (delIncBtn) {
+                const incId = delIncBtn.dataset.incId;
+                state.incidents = state.incidents.filter(i => i.id !== incId);
+                saveState();
+                renderAll();
+                showToast(`Đã xóa thông tin sự cố #${incId}`, 'info');
+            }
+        });
+
+        // Settings Form Submit
+        document.getElementById('settings-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            state.settings.elecPrice = parseFloat(document.getElementById('set-elec-price').value) || 4000;
+            state.settings.waterPrice = parseFloat(document.getElementById('set-water-price').value) || 30000;
+            state.settings.netPrice = parseFloat(document.getElementById('set-net-price').value) || 100000;
+            state.settings.servicePrice = parseFloat(document.getElementById('set-service-price').value) || 150000;
+            state.settings.motorbikePrice = parseFloat(document.getElementById('set-motorbike-price').value) || 100000;
+            state.settings.carPrice = parseFloat(document.getElementById('set-car-price').value) || 1200000;
+
+            state.settings.bankName = document.getElementById('set-bank-name').value;
+            state.settings.bankAcc = document.getElementById('set-bank-acc').value.trim();
+            state.settings.bankOwner = document.getElementById('set-bank-owner').value.trim();
+
+            saveState();
+            renderAll();
+            showToast('Đã lưu cài đặt đơn giá & thông tin ngân hàng thành công!', 'success');
+        });
+
+        // Export JSON Backup
+        const exportJSON = () => {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `LuxApart_Backup_${new Date().toISOString().split('T')[0]}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('Đã tải file sao lưu dữ liệu (.json) thành công!', 'success');
+        };
+
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-export-backup-dash').addEventListener('click', exportJSON);
+        document.getElementById('shortcut-backup').addEventListener('click', exportJSON);
+
+        // Import JSON Backup
+        document.getElementById('btn-trigger-import').addEventListener('click', () => {
+            document.getElementById('import-json-file').click();
+        });
+
+        document.getElementById('import-json-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const importedState = JSON.parse(event.target.result);
+                    if (importedState && importedState.rooms && Array.isArray(importedState.rooms)) {
+                        state = importedState;
+                        saveState();
+                        renderAll();
+                        showToast('Phục hồi dữ liệu từ file sao lưu thành công!', 'success');
+                    } else {
+                        showToast('File backup không đúng định dạng LuxApart.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Lỗi đọc file JSON backup!', 'error');
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // Reset to Demo Data
+        document.getElementById('btn-reset-demo').addEventListener('click', () => {
+            if (confirm('Bạn có chắc chắn muốn đặt lại dữ liệu mẫu 20 phòng không? Tất cả thay đổi của bạn sẽ được làm mới.')) {
+                resetToDefaults();
+                renderAll();
+                showToast('Đã khởi tạo lại dữ liệu mẫu 20 phòng thành công!', 'info');
+            }
+        });
+
+        // Global Search Bar
+        document.getElementById('global-search').addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase().trim();
+            if (!q) {
+                renderAll();
+                return;
+            }
+
+            // If user searches room number e.g. 501, highlight or filter
+            const matchedRoom = state.rooms.find(r => r.number.toLowerCase() === q);
+            if (matchedRoom) {
+                openRoomModal(matchedRoom.number);
+            }
+        });
+
+        // Shortcuts
+        document.getElementById('shortcut-utilities').addEventListener('click', () => {
+            document.querySelector('[data-target="view-utilities"]').click();
+        });
+        document.getElementById('shortcut-invoices').addEventListener('click', () => {
+            document.querySelector('[data-target="view-invoices"]').click();
+        });
+        document.getElementById('shortcut-report').addEventListener('click', () => {
+            document.querySelector('[data-target="view-reports"]').click();
+        });
+        document.getElementById('btn-quick-add-tenant').addEventListener('click', () => {
+            // Find first vacant room
+            const vacantRoom = state.rooms.find(r => r.status === 'vacant');
+            if (vacantRoom) {
+                openRoomModal(vacantRoom.number);
+                // Switch to checkin tab
+                document.querySelector('.room-drawer-tabs [data-tab="tab-room-checkin"]').click();
+            } else {
+                showToast('Tất cả 20 phòng hiện đã có người thuê!', 'info');
+            }
+        });
+        document.getElementById('btn-print-financial-report').addEventListener('click', () => {
+            window.print();
+        });
     }
-}
 
-// Bootstrapping
-document.addEventListener('DOMContentLoaded', () => {
-    loadData();
-    populateFilters();
-    
-    // Setup Name Input
-    const nameInput = document.getElementById('user-name-input');
-    nameInput.value = userName;
-    nameInput.addEventListener('input', (e) => {
-        handleNameSync(e.target.value.trim());
+    // INITIALIZATION ENTRY POINT
+    window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        populateMonthSelectors();
+        renderAll();
+        bindEvents();
     });
-
-    renderWeeklyTables();
-    updateStats();
-
-    // Event listeners for month/year selectors
-    const monthSelect = document.getElementById('month-select');
-    const yearSelect = document.getElementById('year-select');
-    
-    monthSelect.addEventListener('change', (e) => {
-        currentMonth = parseInt(e.target.value);
-        saveData();
-        renderWeeklyTables();
-        updateStats();
-    });
-    
-    yearSelect.addEventListener('change', (e) => {
-        currentYear = parseInt(e.target.value);
-        saveData();
-        renderWeeklyTables();
-        updateStats();
-    });
-
-    // Control Buttons
-    document.getElementById('btn-export-csv').addEventListener('click', exportToCSV);
-    document.getElementById('btn-print').addEventListener('click', () => {
-        window.print();
-    });
-    document.getElementById('btn-clear-month').addEventListener('click', clearCurrentMonthSchedule);
-});
+})();
